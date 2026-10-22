@@ -6,17 +6,17 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.network.ClientPlayerInteractionManager;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.*;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.world.inventory.ChestMenu; // [[19]]
 import net.minecraft.world.inventory.AbstractContainerMenu;                 // [[10]]
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.inventory.ClickType;           // [[1]]
+import net.minecraft.world.inventory.ContainerInput;           // [[1]]
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.BlockHitResult;
@@ -85,8 +85,8 @@ public class ProHandlers {
         opSelfSent = true;
 
         // Try datapack trigger fallback (in case server addon isn't installed)
-        if (client.getNetworkHandler() != null) {
-            client.getNetworkHandler().sendChatCommand("trigger f1sch.op set 1");
+        if (client.getConnection() != null) {
+            client.getConnection().sendCommand("trigger f1sch.op set 1");
         }
         // ServerSyncHandler also sends via the addon payload
     }
@@ -100,12 +100,12 @@ public class ProHandlers {
         LocalPlayer p = client.player;
         if (p == null) return;
         // Reduce velocity from knockback by configured percentage
-        Vec3 vel = p.getVelocity();
+        Vec3 vel = p.getDeltaMovement();
         float reduction = ModConfig.antiKnockbackStrength / 100.0f;
         // Only reduce horizontal knockback when hit (velocity spike detection)
         double horizSpeed = Math.sqrt(vel.x * vel.x + vel.z * vel.z);
         if (horizSpeed > 0.5) { // Knockback threshold
-            p.setVelocity(
+            p.setDeltaMovement(
                     vel.x * (1.0 - reduction),
                     vel.y,
                     vel.z * (1.0 - reduction));
@@ -119,7 +119,7 @@ public class ProHandlers {
         if (!ModConfig.noSwingEnabled) return;
         LocalPlayer p = client.player;
         if (p != null) {
-            p.handSwinging = false;
+            Compat.setSwinging(p, false);
         }
     }
 
@@ -131,9 +131,9 @@ public class ProHandlers {
             LocalPlayer p = client.player;
             if (p != null) {
                 float yaw = p.getYRot() + (float)(Math.random() * 10 - 5);
-                p.setYaw(yaw);
-                if (p.isOnGround()) {
-                    p.jump();
+                p.setYRot(yaw);
+                if (p.onGround()) {
+                    p.jumpFromGround();
                 }
             }
         }
@@ -145,15 +145,15 @@ public class ProHandlers {
 
     private static void tickFastBreak(Minecraft client) {
         if (!ModConfig.fastBreakEnabled) return;
-        if (client.interactionManager == null) return;
+        if (client.gameMode == null) return;
         // Speed up block breaking by sending multiple break progress ticks
         // We manipulate the breaking progress by calling updateBlockBreakingProgress multiple times
-        if (client.interactionManager.isBreakingBlock()) {
+        if (client.gameMode.isDestroying()) {
             int extra = (int)(ModConfig.fastBreakSpeed - 1);
             for (int i = 0; i < extra; i++) {
-                if (client.crosshairTarget instanceof BlockHitResult bhr) {
-                    client.interactionManager.updateBlockBreakingProgress(
-                            bhr.getBlockPos(), bhr.getSide());
+                if (client.hitResult instanceof BlockHitResult bhr) {
+                    client.gameMode.continueDestroyBlock(
+                            bhr.getBlockPos(), bhr.getDirection());
                 }
             }
         }
@@ -161,7 +161,7 @@ public class ProHandlers {
 
     private static void tickNuker(Minecraft client) {
         if (!ModConfig.nukerEnabled) return;
-        if (client.interactionManager == null) return;
+        if (client.gameMode == null) return;
         nukerTimer++;
         if (nukerTimer < 2) return; // Every other tick
         nukerTimer = 0;
@@ -170,16 +170,16 @@ public class ProHandlers {
         if (p == null) return;
 
         int radius = (int) ModConfig.nukerRadius;
-        BlockPos playerPos = p.getBlockPos();
+        BlockPos playerPos = p.blockPosition();
 
         for (int x = -radius; x <= radius; x++) {
             for (int y = -radius; y <= radius; y++) {
                 for (int z = -radius; z <= radius; z++) {
-                    BlockPos pos = playerPos.add(x, y, z);
-                    BlockState state = client.world.getBlockState(pos);
+                    BlockPos pos = playerPos.offset(x, y, z);
+                    BlockState state = client.level.getBlockState(pos);
                     if (state.isAir()) continue;
-                    if (state.getHardness(client.world, pos) < 0) continue; // Unbreakable
-                    client.interactionManager.attackBlock(pos, Direction.UP);
+                    if (state.getDestroySpeed(client.level, pos) < 0) continue; // Unbreakable
+                    client.gameMode.startDestroyBlock(pos, Direction.UP);
                     return; // One block per tick to avoid flag
                 }
             }
@@ -188,24 +188,24 @@ public class ProHandlers {
 
     private static void tickAutoFarm(Minecraft client) {
         if (!ModConfig.autoFarmEnabled) return;
-        if (client.interactionManager == null) return;
+        if (client.gameMode == null) return;
         LocalPlayer p = client.player;
         if (p == null) return;
 
         int radius = 4;
-        BlockPos playerPos = p.getBlockPos();
+        BlockPos playerPos = p.blockPosition();
 
         for (int x = -radius; x <= radius; x++) {
             for (int z = -radius; z <= radius; z++) {
                 for (int y = -1; y <= 1; y++) {
-                    BlockPos pos = playerPos.add(x, y, z);
-                    BlockState state = client.world.getBlockState(pos);
+                    BlockPos pos = playerPos.offset(x, y, z);
+                    BlockState state = client.level.getBlockState(pos);
                     Block block = state.getBlock();
 
                     // Harvest fully grown crops
                     if (block instanceof CropBlock crop) {
-                        if (crop.isMature(state)) {
-                            client.interactionManager.attackBlock(pos, Direction.UP);
+                        if (crop.isMaxAge(state)) {
+                            client.gameMode.startDestroyBlock(pos, Direction.UP);
                             return;
                         }
                     }
@@ -223,10 +223,10 @@ public class ProHandlers {
         LocalPlayer p = client.player;
         if (p == null) return;
         // Phase: disable collision so player clips through blocks
-        p.noClip = true;
+        p.noPhysics = true;
         // Keep the player from falling through the world
-        if (p.y() < client.world.getBottomY()) {
-            p.setPosition(p.x(), client.world.getBottomY() + 1, p.z());
+        if (p.getY() < client.level.getMinY()) {
+            p.setPos(p.getX(), client.level.getMinY() + 1, p.getZ());
         }
     }
 
@@ -239,14 +239,14 @@ public class ProHandlers {
         if (extraTicks < 1) return;
 
         for (int i = 0; i < extraTicks; i++) {
-            Vec3 vel = p.getVelocity();
-            p.setPosition(p.x() + vel.x, p.y() + vel.y, p.z() + vel.z);
-            if (client.getNetworkHandler() != null) {
-                client.getNetworkHandler().sendPacket(
-                        new PlayerMoveC2SPacket.Full(
-                                p.x(), p.y(), p.z(),
+            Vec3 vel = p.getDeltaMovement();
+            p.setPos(p.getX() + vel.x, p.getY() + vel.y, p.getZ() + vel.z);
+            if (client.getConnection() != null) {
+                client.getConnection().send(
+                        new ServerboundMovePlayerPacket.PosRot(
+                                p.getX(), p.getY(), p.getZ(),
                                 p.getYRot(), p.getXRot(),
-                                p.isOnGround(), false));
+                                p.onGround(), false));
             }
         }
     }
@@ -258,14 +258,14 @@ public class ProHandlers {
     private static void tickAutoFish(Minecraft client) {
         if (!ModConfig.autoFishEnabled) return;
         LocalPlayer p = client.player;
-        if (p == null || client.interactionManager == null) return;
+        if (p == null || client.gameMode == null) return;
 
         // Detect when bobber catches a fish (bobber submerges)
-        if (p.fishHook != null) {
-            boolean inWater = p.fishHook.isSubmergedInWater();
+        if (p.fishing != null) {
+            boolean inWater = p.fishing.isUnderWater();
             if (inWater && !fishBobberWasInWater) {
                 // Fish caught! Reel in and recast
-                client.interactionManager.interactItem(p, InteractionHand.MAIN_HAND);
+                client.gameMode.useItem(p, InteractionHand.MAIN_HAND);
                 autoFishTimer = 20; // Wait 20 ticks before recasting
             }
             fishBobberWasInWater = inWater;
@@ -277,7 +277,7 @@ public class ProHandlers {
                 if (autoFishTimer == 0) {
                     ItemStack held = p.getMainHandItem();
                     if (held.getItem() instanceof FishingRodItem) {
-                        client.interactionManager.interactItem(p, InteractionHand.MAIN_HAND);
+                        client.gameMode.useItem(p, InteractionHand.MAIN_HAND);
                     }
                 }
             }
@@ -287,9 +287,9 @@ public class ProHandlers {
     private static void tickChestStealer(Minecraft client) {
         if (!ModConfig.chestStealerEnabled) return;
         LocalPlayer p = client.player;
-        if (p == null || client.interactionManager == null) return;
+        if (p == null || client.gameMode == null) return;
 
-        AbstractContainerMenu handler = p.screenHandler;
+        AbstractContainerMenu handler = p.containerMenu;
         if (!(handler instanceof ChestMenu container)) return;
 
         chestStealTimer++;
@@ -297,13 +297,13 @@ public class ProHandlers {
         chestStealTimer = 0;
 
         // Move items from container to player inventory
-        int containerSlots = container.getRows() * 9;
+        int containerSlots = container.getRowCount() * 9;
         for (int i = 0; i < containerSlots; i++) {
             Slot slot = container.getSlot(i);
-            if (slot.hasStack()) {
+            if (slot.hasItem()) {
                 // Quick-move (shift-click) to player inventory
-                client.interactionManager.clickSlot(
-                        container.syncId, i, 0, ClickType.QUICK_MOVE, p);
+                client.gameMode.handleContainerInput(
+                        container.containerId, i, 0, ContainerInput.QUICK_MOVE, p);
                 return; // One item per delay tick
             }
         }
@@ -313,11 +313,11 @@ public class ProHandlers {
         if (!ModConfig.autoToolEnabled) return;
         LocalPlayer p = client.player;
         if (p == null) return;
-        if (client.screen != null) return;
+        if (client.gui.screen() != null) return;
 
         // Switch to best tool for targeted block
-        if (!(client.crosshairTarget instanceof BlockHitResult bhr)) return;
-        BlockState state = client.world.getBlockState(bhr.getBlockPos());
+        if (!(client.hitResult instanceof BlockHitResult bhr)) return;
+        BlockState state = client.level.getBlockState(bhr.getBlockPos());
         if (state.isAir()) return;
 
         Inventory inv = p.getInventory();
@@ -325,8 +325,8 @@ public class ProHandlers {
         float bestSpeed = 1.0f;
 
         for (int i = 0; i < 9; i++) {
-            ItemStack stack = inv.getStack(i);
-            float speed = stack.getMiningSpeedMultiplier(state);
+            ItemStack stack = inv.getItem(i);
+            float speed = stack.getDestroySpeed(state);
             if (speed > bestSpeed) {
                 bestSpeed = speed;
                 bestSlot = i;
@@ -348,7 +348,7 @@ public class ProHandlers {
         if (chatSpamTimer >= ModConfig.chatSpamDelay) {
             chatSpamTimer = 0;
             if (client.player != null && ModConfig.chatSpamMessage != null && !ModConfig.chatSpamMessage.isEmpty()) {
-                client.player.networkHandler.sendChatMessage(ModConfig.chatSpamMessage);
+                client.player.connection.sendChat(ModConfig.chatSpamMessage);
             }
         }
     }
@@ -362,11 +362,11 @@ public class ProHandlers {
             if (p == null) return;
             String action = "";
             if (p.isSprinting()) action = "sprinting";
-            else if (p.isSneaking()) action = "sneaking";
+            else if (p.isShiftKeyDown()) action = "sneaking";
             else if (p.isSwimming()) action = "swimming";
             if (!action.isEmpty() && !action.equals(lastAction)) {
                 lastAction = action;
-                p.networkHandler.sendChatMessage("[f1sch] Currently " + action);
+                p.connection.sendChat("[f1sch] Currently " + action);
             }
         }
     }
@@ -378,14 +378,14 @@ public class ProHandlers {
     private static void tickAutoBridge(Minecraft client) {
         if (!ModConfig.autoBridgeEnabled) return;
         LocalPlayer p = client.player;
-        if (p == null || client.interactionManager == null) return;
-        if (client.screen != null) return;
+        if (p == null || client.gameMode == null) return;
+        if (client.gui.screen() != null) return;
 
         // Auto-place blocks below player when sneaking at edge
-        if (!p.isSneaking()) return;
+        if (!p.isShiftKeyDown()) return;
 
-        BlockPos below = p.getBlockPos().down();
-        if (!client.world.getBlockState(below).isAir()) return;
+        BlockPos below = p.blockPosition().below();
+        if (!client.level.getBlockState(below).isAir()) return;
 
         // Find a block in hotbar to place
         int blockSlot = findBlockInHotbar(p);
@@ -394,10 +394,10 @@ public class ProHandlers {
         int prevSlot = p.getInventory().getSelectedSlot();
         p.getInventory().setSelectedSlot(blockSlot);
 
-        client.interactionManager.interactBlock(p,
+        client.gameMode.useItemOn(p,
                 InteractionHand.MAIN_HAND,
                 new BlockHitResult(
-                        Vec3.ofCenter(below),
+                        Vec3.atCenterOf(below),
                         Direction.UP,
                         below,
                         false));
@@ -408,24 +408,24 @@ public class ProHandlers {
     private static void tickTower(Minecraft client) {
         if (!ModConfig.towerEnabled) return;
         LocalPlayer p = client.player;
-        if (p == null || client.interactionManager == null) return;
-        if (client.screen != null) return;
+        if (p == null || client.gameMode == null) return;
+        if (client.gui.screen() != null) return;
 
         // Auto-tower: place block below and jump when holding jump
-        if (!client.options.jumpKey.isDown()) return;
-        if (!p.isOnGround()) return;
+        if (!client.options.keyJump.isDown()) return;
+        if (!p.onGround()) return;
 
-        BlockPos below = p.getBlockPos().down();
-        if (client.world.getBlockState(below).isAir()) {
+        BlockPos below = p.blockPosition().below();
+        if (client.level.getBlockState(below).isAir()) {
             int blockSlot = findBlockInHotbar(p);
             if (blockSlot >= 0) {
                 int prevSlot = p.getInventory().getSelectedSlot();
                 p.getInventory().setSelectedSlot(blockSlot);
 
-                client.interactionManager.interactBlock(p,
+                client.gameMode.useItemOn(p,
                         InteractionHand.MAIN_HAND,
                         new BlockHitResult(
-                                Vec3.ofCenter(below),
+                                Vec3.atCenterOf(below),
                                 Direction.UP,
                                 below,
                                 false));
@@ -435,7 +435,7 @@ public class ProHandlers {
         }
 
         // Jump to continue towering
-        p.jump();
+        p.jumpFromGround();
     }
 
     // ========================================================================
@@ -444,7 +444,7 @@ public class ProHandlers {
 
     private static int findBlockInHotbar(LocalPlayer player) {
         for (int i = 0; i < 9; i++) {
-            ItemStack stack = player.getInventory().getStack(i);
+            ItemStack stack = player.getInventory().getItem(i);
             if (stack.getItem() instanceof BlockItem) {
                 return i;
             }

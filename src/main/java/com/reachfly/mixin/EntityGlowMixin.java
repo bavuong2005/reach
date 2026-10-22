@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Entity.class)
 public class EntityGlowMixin {
 
-    @Inject(method = "isGlowing", at = @At("RETURN"), cancellable = true)
+    @Inject(method = "isCurrentlyGlowing", at = @At("RETURN"), cancellable = true)
     private void onIsGlowing(CallbackInfoReturnable<Boolean> cir) {
         if (!ModConfig.espEnabled) return;
 
@@ -32,7 +32,7 @@ public class EntityGlowMixin {
         }
     }
 
-    @Inject(method = "getTeamColorValue", at = @At("RETURN"), cancellable = true)
+    @Inject(method = "getTeamColor", at = @At("RETURN"), cancellable = true)
     private void onGetTeamColorValue(CallbackInfoReturnable<Integer> cir) {
         if (!ModConfig.espEnabled) return;
 

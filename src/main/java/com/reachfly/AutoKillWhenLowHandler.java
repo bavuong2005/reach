@@ -14,8 +14,8 @@ public class AutoKillWhenLowHandler {
 
     public static void tick(Minecraft client) {
         if (!ModConfig.autoKillWhenLowEnabled) return;
-        if (client.player == null || client.world == null) return;
-        if (client.screen != null) return;
+        if (client.player == null || client.level == null) return;
+        if (client.gui.screen() != null) return;
 
         LocalPlayer player = client.player;
 
@@ -23,13 +23,13 @@ public class AutoKillWhenLowHandler {
         if (player.getHealth() > ModConfig.autoKillSelfHpThreshold) return;
 
         // Respect attack cooldown
-        if (player.getAttackCooldownProgress(0.0f) < 1.0f) return;
+        if (player.getAttackStrengthScale(0.0f) < 1.0f) return;
 
         double range = ModConfig.autoKillWhenLowRange;
         LivingEntity nearest = null;
         double nearestDist = Double.MAX_VALUE;
 
-        for (Entity entity : client.world.getEntities()) {
+        for (Entity entity : client.level.entitiesForRendering()) {
             if (entity == player) continue;
             if (!(entity instanceof LivingEntity living)) continue;
             if (!living.isAlive()) continue;
@@ -44,8 +44,8 @@ public class AutoKillWhenLowHandler {
         }
 
         if (nearest != null) {
-            client.interactionManager.attackEntity(player, nearest);
-            player.swingHand(InteractionHand.MAIN_HAND);
+            client.gameMode.attack(player, nearest);
+            Compat.swing(player, InteractionHand.MAIN_HAND);
         }
     }
 }

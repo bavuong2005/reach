@@ -1,5 +1,5 @@
 plugins {
-    id 'net.fabricmc.fabric-loom' version '1.17.12'
+    id 'net.fabricmc.fabric-loom' version '1.19.2'
     id 'maven-publish'
 }
 
@@ -8,6 +8,26 @@ group = project.maven_group
 
 base {
     archivesName = project.archives_base_name
+}
+
+// --- Version matrix ---------------------------------------------------------
+// This mod supports Minecraft 26.2 and 26.3. `minecraft_version` (in
+// gradle.properties) drives everything; build the other version with e.g.
+//   ./gradlew build -Pminecraft_version=26.3
+// The Fabric API and Mod Menu versions are selected automatically to match,
+// but can still be overridden with -Pfabric_version / -Pmodmenu_version.
+def mcVersion = project.minecraft_version.toString()
+def is263 = mcVersion.startsWith("26.3")
+
+def fabricApiVersion = project.fabric_version.toString()
+if (is263 && fabricApiVersion.endsWith("+26.2")) {
+    // Property still holds the 26.2 default; pick the matching 26.3 build.
+    fabricApiVersion = "0.164.0+26.3"
+}
+
+def modMenuVersion = project.findProperty("modmenu_version")
+if (modMenuVersion == null) {
+    modMenuVersion = is263 ? "21.0.0" : "20.0.3"
 }
 
 repositories {
@@ -19,27 +39,26 @@ repositories {
     mavenCentral()
 }
 
-loom {
-    accessWidenerPath = file("src/main/resources/reachfly.classtweaker")
-}
-
 dependencies {
-    // Minecraft 26.2 (already uses official Mojang names - no mapping needed)
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    
-    // Fabric loader and API
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-    
-    // Bundle Fabric API inside the JAR (Jar-in-Jar)
-    include "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-    
-    // Mod Menu (compile-only soft dependency)
-    compileOnly "maven.modrinth:modmenu:17.0.0"
+    // Minecraft (official Mojang mappings, no Yarn mapping needed).
+    minecraft "com.mojang:minecraft:${mcVersion}"
+
+    // Fabric loader and API. Modern Loom (1.18+) auto-remaps mod dependencies
+    // declared on the standard `implementation` configuration, so the old
+    // `modImplementation` configuration is no longer used.
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
+
+    // Bundle Fabric API inside the JAR (Jar-in-Jar) so the mod ships standalone.
+    include "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
+
+    // Mod Menu (compile-only soft dependency).
+    compileOnly "maven.modrinth:modmenu:${modMenuVersion}"
 }
 
 processResources {
     inputs.property "version", project.version
+    inputs.property "minecraft_version", mcVersion
     filesMatching("fabric.mod.json") {
         expand "version": project.version
     }
@@ -58,7 +77,7 @@ java {
     targetCompatibility = JavaVersion.toVersion(project.java_version)
     withSourcesJar()
     toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
+        languageVersion = JavaLanguageVersion.of(Integer.parseInt(project.java_version))
     }
 }
 

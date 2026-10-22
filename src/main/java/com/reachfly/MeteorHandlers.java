@@ -6,11 +6,11 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public class MeteorHandlers {
 
-    private static final ResourceLocation STEP_ID = ResourceLocation.of("reachfly", "step_height");
+    private static final Identifier STEP_ID = Identifier.fromNamespaceAndPath("reachfly", "step_height");
 
     public static void tick(Minecraft client) {
         if (client.player == null) return;
@@ -28,9 +28,9 @@ public class MeteorHandlers {
         if (p.getHealth() <= ModConfig.autoLogHealth) {
             ModConfig.autoLogEnabled = false;
             ModConfig.save();
-            p.sendMessage(Component.literal("\u00a7c[f1sch] Auto Log: disconnecting at " +
-                    String.format("%.1f HP", p.getHealth())), false);
-            client.getNetworkHandler().getConnection().disconnect(
+            p.sendSystemMessage(Component.literal("\u00a7c[f1sch] Auto Log: disconnecting at " +
+                    String.format("%.1f HP", p.getHealth())));
+            client.getConnection().getConnection().disconnect(
                     Component.literal("f1sch Auto Log - Health below " + String.format("%.1f", ModConfig.autoLogHealth)));
         }
     }
@@ -38,7 +38,7 @@ public class MeteorHandlers {
     private static void tickAutoRespawn(Minecraft client) {
         if (!ModConfig.autoRespawnEnabled) return;
         if (client.player != null && client.player.isDeadOrDying()) {
-            client.player.requestRespawn();
+            client.player.respawn();
         }
     }
 
@@ -46,8 +46,8 @@ public class MeteorHandlers {
         if (!ModConfig.betterSprintEnabled) return;
         LocalPlayer p = client.player;
         if (p == null) return;
-        if (client.options.forwardKey.isDown() && !p.isSneaking() && !p.isUsingItem()
-                && p.getHungerManager().getFoodLevel() > 6) {
+        if (client.options.keyUp.isDown() && !p.isShiftKeyDown() && !p.isUsingItem()
+                && p.getFoodData().getFoodLevel() > 6) {
             p.setSprinting(true);
         }
     }
@@ -62,12 +62,12 @@ public class MeteorHandlers {
     private static void tickStep(Minecraft client) {
         LocalPlayer p = client.player;
         if (p == null) return;
-        AttributeInstance stepAttr = p.getAttributeInstance(Attributes.STEP_HEIGHT);
+        AttributeInstance stepAttr = p.getAttribute(Attributes.STEP_HEIGHT);
         if (stepAttr == null) return;
 
         if (ModConfig.stepEnabled && !stepApplied) {
             stepAttr.removeModifier(STEP_ID);
-            stepAttr.addTemporaryModifier(new AttributeModifier(
+            stepAttr.addTransientModifier(new AttributeModifier(
                     STEP_ID, ModConfig.stepHeight - 0.6, AttributeModifier.Operation.ADD_VALUE));
             stepApplied = true;
         } else if (!ModConfig.stepEnabled && stepApplied) {

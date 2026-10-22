@@ -6,7 +6,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -35,7 +34,7 @@ public class WurstHandlers {
     private static boolean blinkActive = false;
 
     public static void tick(Minecraft client) {
-        if (client.player == null || client.world == null) return;
+        if (client.player == null || client.level == null) return;
 
         tickCriticals(client);
         tickBunnyHop(client);
@@ -64,14 +63,14 @@ public class WurstHandlers {
     private static void tickCriticals(Minecraft client) {
         if (!ModConfig.criticalsEnabled) { criticalJumped = false; return; }
         LocalPlayer p = client.player;
-        if (p == null || !p.isOnGround()) return;
+        if (p == null || !p.onGround()) return;
 
-        if (p.getAttackCooldownProgress(0.0f) >= 0.95f && !criticalJumped) {
-            p.setVelocity(p.getVelocity().add(0, 0.1, 0));
+        if (p.getAttackStrengthScale(0.0f) >= 0.95f && !criticalJumped) {
+            p.setDeltaMovement(p.getDeltaMovement().add(0, 0.1, 0));
             p.setOnGround(false);
             criticalJumped = true;
         }
-        if (p.getAttackCooldownProgress(0.0f) < 0.5f) {
+        if (p.getAttackStrengthScale(0.0f) < 0.5f) {
             criticalJumped = false;
         }
     }
@@ -79,13 +78,13 @@ public class WurstHandlers {
     private static void tickBunnyHop(Minecraft client) {
         if (!ModConfig.bunnyHopEnabled) return;
         LocalPlayer p = client.player;
-        if (p == null || client.screen != null) return;
-        if (!p.isSprinting() || !p.isOnGround()) return;
+        if (p == null || client.gui.screen() != null) return;
+        if (!p.isSprinting() || !p.onGround()) return;
 
         bunnyHopDelay++;
         if (bunnyHopDelay < 1) return;
         bunnyHopDelay = 0;
-        p.jump();
+        p.jumpFromGround();
     }
 
     private static void tickSpider(Minecraft client) {
@@ -93,9 +92,9 @@ public class WurstHandlers {
         LocalPlayer p = client.player;
         if (p == null) return;
 
-        if (p.horizontalCollision && !p.isOnGround()) {
-            Vec3 vel = p.getVelocity();
-            p.setVelocity(vel.x, 0.2, vel.z);
+        if (p.horizontalCollision && !p.onGround()) {
+            Vec3 vel = p.getDeltaMovement();
+            p.setDeltaMovement(vel.x, 0.2, vel.z);
             p.fallDistance = 0.0f;
         }
     }
@@ -105,9 +104,9 @@ public class WurstHandlers {
         LocalPlayer p = client.player;
         if (p == null) return;
 
-        if (!p.isOnGround() && p.getVelocity().y < 0) {
-            Vec3 vel = p.getVelocity();
-            p.setVelocity(vel.x, Math.max(vel.y, -0.06), vel.z);
+        if (!p.onGround() && p.getDeltaMovement().y < 0) {
+            Vec3 vel = p.getDeltaMovement();
+            p.setDeltaMovement(vel.x, Math.max(vel.y, -0.06), vel.z);
             p.fallDistance = 0.0f;
         }
     }
@@ -117,10 +116,10 @@ public class WurstHandlers {
         LocalPlayer p = client.player;
         if (p == null) return;
 
-        Vec3 vel = p.getVelocity();
-        if (!p.isOnGround() && vel.y > 0.38 && vel.y < 0.45) {
+        Vec3 vel = p.getDeltaMovement();
+        if (!p.onGround() && vel.y > 0.38 && vel.y < 0.45) {
             double boost = (ModConfig.highJumpHeight - 1.0) * 0.2;
-            p.setVelocity(vel.x, vel.y + boost, vel.z);
+            p.setDeltaMovement(vel.x, vel.y + boost, vel.z);
         }
     }
 
@@ -129,18 +128,18 @@ public class WurstHandlers {
         LocalPlayer p = client.player;
         if (p == null) return;
 
-        if (p.isTouchingWater()) {
-            Vec3 vel = p.getVelocity();
+        if (p.isInWater()) {
+            Vec3 vel = p.getDeltaMovement();
             double speed = Math.sqrt(vel.x * vel.x + vel.z * vel.z);
 
             if (speed > 0.01) {
-                p.setVelocity(vel.x * 1.4, vel.y, vel.z * 1.4);
+                p.setDeltaMovement(vel.x * 1.4, vel.y, vel.z * 1.4);
             }
             if (p.isSwimming() && p.getXRot() < -10) {
-                p.setVelocity(p.getVelocity().add(0, 0.04, 0));
+                p.setDeltaMovement(p.getDeltaMovement().add(0, 0.04, 0));
             }
-            if (p.isSubmergedInWater() && !p.isSneaking()) {
-                p.setVelocity(p.getVelocity().add(0, 0.02, 0));
+            if (p.isUnderWater() && !p.isShiftKeyDown()) {
+                p.setDeltaMovement(p.getDeltaMovement().add(0, 0.02, 0));
             }
         }
     }
@@ -148,17 +147,17 @@ public class WurstHandlers {
     private static void tickAutoSword(Minecraft client) {
         if (!ModConfig.autoSwordEnabled) return;
         LocalPlayer p = client.player;
-        if (p == null || client.screen != null) return;
-        if (client.crosshairTarget == null) return;
+        if (p == null || client.gui.screen() != null) return;
+        if (client.hitResult == null) return;
 
-        if (!(client.crosshairTarget instanceof net.minecraft.util.hit.EntityHitResult ehr)) return;
+        if (!(client.hitResult instanceof net.minecraft.world.phys.EntityHitResult ehr)) return;
         if (!(ehr.getEntity() instanceof LivingEntity)) return;
 
         int bestSlot = -1;
         float bestDamage = 0;
 
         for (int i = 0; i < 9; i++) {
-            ItemStack stack = p.getInventory().getStack(i);
+            ItemStack stack = p.getInventory().getItem(i);
             Item item = stack.getItem();
             float damage = 0;
 
@@ -166,7 +165,7 @@ public class WurstHandlers {
                 item == Items.IRON_SWORD || item == Items.GOLDEN_SWORD ||
                 item == Items.DIAMOND_SWORD || item == Items.NETHERITE_SWORD) {
                 damage = 7;
-            } else if (item instanceof AxeItem) {
+            } else if (Compat.isAxe(item)) {
                 damage = 9;
             } else if (item instanceof TridentItem) {
                 damage = 9;
@@ -186,8 +185,8 @@ public class WurstHandlers {
     private static void tickSneak(Minecraft client) {
         if (!ModConfig.sneakEnabled) return;
         LocalPlayer p = client.player;
-        if (p == null || client.screen != null) return;
-        p.setSneaking(true);
+        if (p == null || client.gui.screen() != null) return;
+        p.setShiftKeyDown(true);
     }
 
     private static void tickPanic(Minecraft client) {
@@ -241,20 +240,19 @@ public class WurstHandlers {
         ModConfig.save();
 
         if (client.player != null) {
-            client.player.sendMessage(
-                    net.minecraft.text.Component.literal("\u00a7c[f1sch] PANIC - All hacks disabled!"),
-                    true);
+            client.player.sendOverlayMessage(
+                    net.minecraft.network.chat.Component.literal("\u00a7c[f1sch] PANIC - All hacks disabled!"));
         }
     }
 
     private static void tickAntiHunger(Minecraft client) {
         if (!ModConfig.antiHungerEnabled) return;
         LocalPlayer p = client.player;
-        if (p == null || client.getNetworkHandler() == null) return;
+        if (p == null || client.getConnection() == null) return;
 
-        if (!p.isOnGround() && p.getVelocity().y < 0) {
-            client.getNetworkHandler().sendPacket(
-                    new net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket.OnGroundOnly(
+        if (!p.onGround() && p.getDeltaMovement().y < 0) {
+            client.getConnection().send(
+                    new net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.StatusOnly(
                             true, p.horizontalCollision));
         }
     }
@@ -262,17 +260,17 @@ public class WurstHandlers {
     private static void tickTriggerBot(Minecraft client) {
         if (!ModConfig.triggerBotEnabled) return;
         LocalPlayer p = client.player;
-        if (p == null || client.screen != null) return;
-        if (client.interactionManager == null) return;
+        if (p == null || client.gui.screen() != null) return;
+        if (client.gameMode == null) return;
 
-        if (p.getAttackCooldownProgress(0.0f) < 1.0f) return;
+        if (p.getAttackStrengthScale(0.0f) < 1.0f) return;
 
-        if (client.crosshairTarget instanceof net.minecraft.util.hit.EntityHitResult ehr) {
+        if (client.hitResult instanceof net.minecraft.world.phys.EntityHitResult ehr) {
             Entity target = ehr.getEntity();
             if (target instanceof LivingEntity living && living.isAlive()) {
                 if (ModConfig.autoHitPlayersOnly && !(target instanceof Player)) return;
-                client.interactionManager.attackEntity(p, target);
-                p.swingHand(InteractionHand.MAIN_HAND);
+                client.gameMode.attack(p, target);
+                Compat.swing(p, InteractionHand.MAIN_HAND);
             }
         }
     }
@@ -311,21 +309,21 @@ public class WurstHandlers {
     private static void tickParkour(Minecraft client) {
         if (!ModConfig.parkourEnabled) return;
         LocalPlayer p = client.player;
-        if (p == null || client.screen != null) return;
-        if (!p.isOnGround()) return;
+        if (p == null || client.gui.screen() != null) return;
+        if (!p.onGround()) return;
 
         // Check if the block below the player's feet edge is air
-        Vec3 vel = p.getVelocity();
+        Vec3 vel = p.getDeltaMovement();
         double speed = Math.sqrt(vel.x * vel.x + vel.z * vel.z);
         if (speed < 0.05) return; // Not moving fast enough
 
         // Project forward slightly to detect edge
-        double px = p.x() + vel.x * 2;
-        double pz = p.z() + vel.z * 2;
-        BlockPos checkPos = new BlockPos((int) Math.floor(px), (int) Math.floor(p.y() - 0.5), (int) Math.floor(pz));
+        double px = p.getX() + vel.x * 2;
+        double pz = p.getZ() + vel.z * 2;
+        BlockPos checkPos = new BlockPos((int) Math.floor(px), (int) Math.floor(p.getY() - 0.5), (int) Math.floor(pz));
 
-        if (client.world.getBlockState(checkPos).isAir()) {
-            p.jump();
+        if (client.level.getBlockState(checkPos).isAir()) {
+            p.jumpFromGround();
         }
     }
 
@@ -340,9 +338,9 @@ public class WurstHandlers {
 
         // If using an item, counteract the slowdown by boosting speed back
         if (p.isUsingItem()) {
-            Vec3 vel = p.getVelocity();
+            Vec3 vel = p.getDeltaMovement();
             // Item use applies a 0.2x multiplier, we counteract it partially
-            p.setVelocity(vel.x * 1.4, vel.y, vel.z * 1.4);
+            p.setDeltaMovement(vel.x * 1.4, vel.y, vel.z * 1.4);
         }
     }
 
@@ -356,14 +354,14 @@ public class WurstHandlers {
         if (p == null) return;
 
         // Remove visual impairment effects client-side
-        if (p.hasStatusEffect(MobEffects.BLINDNESS)) {
-            p.removeStatusEffect(MobEffects.BLINDNESS);
+        if (p.hasEffect(MobEffects.BLINDNESS)) {
+            p.removeEffect(MobEffects.BLINDNESS);
         }
-        if (p.hasStatusEffect(MobEffects.DARKNESS)) {
-            p.removeStatusEffect(MobEffects.DARKNESS);
+        if (p.hasEffect(MobEffects.DARKNESS)) {
+            p.removeEffect(MobEffects.DARKNESS);
         }
-        if (p.hasStatusEffect(MobEffects.NAUSEA)) {
-            p.removeStatusEffect(MobEffects.NAUSEA);
+        if (p.hasEffect(MobEffects.NAUSEA)) {
+            p.removeEffect(MobEffects.NAUSEA);
         }
     }
 
@@ -374,17 +372,17 @@ public class WurstHandlers {
     private static void tickAutoWalk(Minecraft client) {
         if (!ModConfig.autoWalkEnabled) return;
         LocalPlayer p = client.player;
-        if (p == null || client.screen != null) return;
+        if (p == null || client.gui.screen() != null) return;
 
         // Simulate forward key press
-        net.minecraft.util.PlayerInput current = p.input.playerInput;
-        p.input.playerInput = new net.minecraft.util.PlayerInput(
+        net.minecraft.world.entity.player.Input current = p.input.keyPresses;
+        p.input.keyPresses = new net.minecraft.world.entity.player.Input(
                 true, // forward
                 current.backward(),
                 current.left(),
                 current.right(),
                 current.jump(),
-                current.sneak(),
+                current.shift(),
                 current.sprint()
         );
     }
@@ -396,24 +394,24 @@ public class WurstHandlers {
     private static void tickAirJump(Minecraft client) {
         if (!ModConfig.airJumpEnabled) return;
         LocalPlayer p = client.player;
-        if (p == null || client.screen != null) return;
+        if (p == null || client.gui.screen() != null) return;
 
         if (airJumpCooldown > 0) airJumpCooldown--;
 
-        if (p.isOnGround()) {
+        if (p.onGround()) {
             wasOnGround = true;
             return;
         }
 
         // Detect jump key press while in air
-        if (p.input.playerInput.jump() && wasOnGround == false && airJumpCooldown <= 0) {
-            Vec3 vel = p.getVelocity();
-            p.setVelocity(vel.x, 0.42, vel.z); // Normal jump velocity
+        if (p.input.keyPresses.jump() && wasOnGround == false && airJumpCooldown <= 0) {
+            Vec3 vel = p.getDeltaMovement();
+            p.setDeltaMovement(vel.x, 0.42, vel.z); // Normal jump velocity
             p.fallDistance = 0.0f;
             airJumpCooldown = 10; // Half-second cooldown
         }
 
-        if (!p.input.playerInput.jump()) {
+        if (!p.input.keyPresses.jump()) {
             wasOnGround = false;
         }
     }
@@ -428,12 +426,12 @@ public class WurstHandlers {
         if (p == null) return;
 
         // Check if player is in a cobweb area by detecting drastic velocity reduction
-        BlockPos pos = p.getBlockPos();
-        if (client.world.getBlockState(pos).getBlock() == net.minecraft.block.Blocks.COBWEB ||
-            client.world.getBlockState(pos.up()).getBlock() == net.minecraft.block.Blocks.COBWEB) {
+        BlockPos pos = p.blockPosition();
+        if (client.level.getBlockState(pos).getBlock() == net.minecraft.world.level.block.Blocks.COBWEB ||
+            client.level.getBlockState(pos.above()).getBlock() == net.minecraft.world.level.block.Blocks.COBWEB) {
             // Counteract web slowdown by maintaining velocity
-            Vec3 vel = p.getVelocity();
-            p.setVelocity(vel.x * 5.0, vel.y, vel.z * 5.0);
+            Vec3 vel = p.getDeltaMovement();
+            p.setDeltaMovement(vel.x * 5.0, vel.y, vel.z * 5.0);
         }
     }
 
@@ -445,14 +443,14 @@ public class WurstHandlers {
     private static void tickFlightPlus(Minecraft client) {
         if (!ModConfig.flightPlusEnabled) return;
         LocalPlayer p = client.player;
-        if (p == null || client.screen != null) return;
+        if (p == null || client.gui.screen() != null) return;
 
         float speed = ModConfig.flightPlusSpeed;
         float yaw = (float) Math.toRadians(p.getYRot());
 
         double motionX = 0, motionY = 0, motionZ = 0;
 
-        net.minecraft.util.PlayerInput input = p.input.playerInput;
+        net.minecraft.world.entity.player.Input input = p.input.keyPresses;
 
         if (input.forward()) {
             motionX -= Math.sin(yaw) * speed * 0.1;
@@ -473,7 +471,7 @@ public class WurstHandlers {
         if (input.jump()) {
             motionY = speed * 0.1;
         }
-        if (input.sneak()) {
+        if (input.shift()) {
             motionY = -speed * 0.1;
         }
         if (input.sprint()) {
@@ -481,7 +479,7 @@ public class WurstHandlers {
             motionZ *= 2.0;
         }
 
-        p.setVelocity(motionX, motionY, motionZ);
+        p.setDeltaMovement(motionX, motionY, motionZ);
         p.fallDistance = 0.0f;
     }
 
@@ -497,12 +495,12 @@ public class WurstHandlers {
         if (longJumpTimer > 0) longJumpTimer--;
 
         // Detect jump initiation (just left ground, positive Y, was sprinting)
-        Vec3 vel = p.getVelocity();
-        if (!p.isOnGround() && vel.y > 0.38 && vel.y < 0.45 && longJumpTimer <= 0) {
+        Vec3 vel = p.getDeltaMovement();
+        if (!p.onGround() && vel.y > 0.38 && vel.y < 0.45 && longJumpTimer <= 0) {
             // Boost horizontal velocity in look direction
             float yaw = (float) Math.toRadians(p.getYRot());
             double boost = ModConfig.longJumpBoost * 0.3;
-            p.setVelocity(
+            p.setDeltaMovement(
                     vel.x - Math.sin(yaw) * boost,
                     vel.y + 0.1,
                     vel.z + Math.cos(yaw) * boost
@@ -518,22 +516,22 @@ public class WurstHandlers {
     private static void tickAutoMLG(Minecraft client) {
         if (!ModConfig.autoMLGEnabled) return;
         LocalPlayer p = client.player;
-        if (p == null || client.interactionManager == null) return;
+        if (p == null || client.gameMode == null) return;
 
         if (autoMLGCooldown > 0) { autoMLGCooldown--; return; }
 
         // Only activate when falling fast and high enough to take damage
-        if (p.isOnGround() || p.getVelocity().y > -0.5 || p.fallDistance < 5.0f) return;
+        if (p.onGround() || p.getDeltaMovement().y > -0.5 || p.fallDistance < 5.0f) return;
 
         // Check distance to ground
-        BlockPos below = p.getBlockPos();
+        BlockPos below = p.blockPosition();
         for (int i = 0; i < 5; i++) {
-            below = below.down();
-            if (!client.world.getBlockState(below).isAir()) {
+            below = below.below();
+            if (!client.level.getBlockState(below).isAir()) {
                 // Ground is within 5 blocks, find water bucket
                 int waterSlot = -1;
                 for (int slot = 0; slot < 9; slot++) {
-                    if (p.getInventory().getStack(slot).isOf(Items.WATER_BUCKET)) {
+                    if (p.getInventory().getItem(slot).is(Items.WATER_BUCKET)) {
                         waterSlot = slot;
                         break;
                     }
@@ -544,11 +542,11 @@ public class WurstHandlers {
                 p.getInventory().setSelectedSlot(waterSlot);
 
                 // Look straight down
-                p.setPitch(90.0f);
+                p.setXRot(90.0f);
 
                 // Use the water bucket
-                client.interactionManager.interactItem(p, InteractionHand.MAIN_HAND);
-                p.swingHand(InteractionHand.MAIN_HAND);
+                client.gameMode.useItem(p, InteractionHand.MAIN_HAND);
+                Compat.swing(p, InteractionHand.MAIN_HAND);
 
                 // Restore slot after a tick
                 p.getInventory().setSelectedSlot(prevSlot);
@@ -575,7 +573,7 @@ public class WurstHandlers {
         }
 
         LocalPlayer p = client.player;
-        if (p == null || client.getNetworkHandler() == null) return;
+        if (p == null || client.getConnection() == null) return;
 
         if (!blinkActive) {
             blinkActive = true;
@@ -590,7 +588,7 @@ public class WurstHandlers {
             ModConfig.blinkEnabled = false;
             blinkActive = false;
             blinkStartPos = null;
-            p.sendMessage(net.minecraft.text.Component.literal("\u00a7e[Blink] Auto-released (5s limit)"), true);
+            p.sendOverlayMessage(net.minecraft.network.chat.Component.literal("\u00a7e[Blink] Auto-released (5s limit)"));
         }
     }
 }

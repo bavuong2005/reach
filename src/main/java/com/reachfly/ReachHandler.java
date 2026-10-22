@@ -7,7 +7,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * Manages reach attribute modifiers on BOTH client and server side.
@@ -15,8 +15,8 @@ import net.minecraft.resources.ResourceLocation;
  */
 public class ReachHandler {
 
-    private static final ResourceLocation BLOCK_REACH_ID = ResourceLocation.of("reachfly", "block_reach");
-    private static final ResourceLocation ENTITY_REACH_ID = ResourceLocation.of("reachfly", "entity_reach");
+    private static final Identifier BLOCK_REACH_ID = Identifier.fromNamespaceAndPath("reachfly", "block_reach");
+    private static final Identifier ENTITY_REACH_ID = Identifier.fromNamespaceAndPath("reachfly", "entity_reach");
 
     private static final double DEFAULT_BLOCK_RANGE = 4.5;
     private static final double DEFAULT_ENTITY_RANGE = 3.0;
@@ -53,20 +53,20 @@ public class ReachHandler {
         LocalPlayer player = client.player;
         applyToPlayer(player);
 
-        MinecraftServer server = client.getServer();
+        MinecraftServer server = client.getSingleplayerServer();
         if (server != null) {
-            ServerPlayer serverPlayer = server.getPlayerManager()
-                    .getPlayer(player.getUuid());
+            ServerPlayer serverPlayer = server.getPlayerList()
+                    .getPlayer(player.getUUID());
             if (serverPlayer != null) {
                 applyToPlayer(serverPlayer);
             }
         }
     }
 
-    private static void applyToPlayer(net.minecraft.entity.LivingEntity player) {
-        AttributeInstance blockRange = player.getAttributeInstance(
+    private static void applyToPlayer(net.minecraft.world.entity.LivingEntity player) {
+        AttributeInstance blockRange = player.getAttribute(
                 Attributes.BLOCK_INTERACTION_RANGE);
-        AttributeInstance entityRange = player.getAttributeInstance(
+        AttributeInstance entityRange = player.getAttribute(
                 Attributes.ENTITY_INTERACTION_RANGE);
 
         if (blockRange == null || entityRange == null) return;
@@ -77,17 +77,17 @@ public class ReachHandler {
 
             // Check if modifier already exists with correct value to avoid flickering
             AttributeModifier existingBlock = blockRange.getModifier(BLOCK_REACH_ID);
-            if (existingBlock == null || existingBlock.value() != blockBoost) {
+            if (existingBlock == null || existingBlock.amount() != blockBoost) {
                 blockRange.removeModifier(BLOCK_REACH_ID);
-                blockRange.addTemporaryModifier(new AttributeModifier(
+                blockRange.addTransientModifier(new AttributeModifier(
                         BLOCK_REACH_ID, blockBoost,
                         AttributeModifier.Operation.ADD_VALUE));
             }
 
             AttributeModifier existingEntity = entityRange.getModifier(ENTITY_REACH_ID);
-            if (existingEntity == null || existingEntity.value() != entityBoost) {
+            if (existingEntity == null || existingEntity.amount() != entityBoost) {
                 entityRange.removeModifier(ENTITY_REACH_ID);
-                entityRange.addTemporaryModifier(new AttributeModifier(
+                entityRange.addTransientModifier(new AttributeModifier(
                         ENTITY_REACH_ID, entityBoost,
                         AttributeModifier.Operation.ADD_VALUE));
             }
@@ -103,20 +103,20 @@ public class ReachHandler {
 
         clearForPlayer(client.player);
 
-        MinecraftServer server = client.getServer();
+        MinecraftServer server = client.getSingleplayerServer();
         if (server != null) {
-            ServerPlayer serverPlayer = server.getPlayerManager()
-                    .getPlayer(client.player.getUuid());
+            ServerPlayer serverPlayer = server.getPlayerList()
+                    .getPlayer(client.player.getUUID());
             if (serverPlayer != null) {
                 clearForPlayer(serverPlayer);
             }
         }
     }
 
-    private static void clearForPlayer(net.minecraft.entity.LivingEntity player) {
-        AttributeInstance blockRange = player.getAttributeInstance(
+    private static void clearForPlayer(net.minecraft.world.entity.LivingEntity player) {
+        AttributeInstance blockRange = player.getAttribute(
                 Attributes.BLOCK_INTERACTION_RANGE);
-        AttributeInstance entityRange = player.getAttributeInstance(
+        AttributeInstance entityRange = player.getAttribute(
                 Attributes.ENTITY_INTERACTION_RANGE);
 
         if (blockRange != null) blockRange.removeModifier(BLOCK_REACH_ID);

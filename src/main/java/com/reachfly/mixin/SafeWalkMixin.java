@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Player.class)
 public class SafeWalkMixin {
 
-    @Inject(method = "clipAtLedge", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "isStayingOnGroundSurface", at = @At("HEAD"), cancellable = true)
     private void onClipAtLedge(CallbackInfoReturnable<Boolean> cir) {
         if (!ModConfig.safeWalkEnabled) return;
 
@@ -28,7 +28,7 @@ public class SafeWalkMixin {
 
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
-        if (client.screen != null) return;
+        if (client.gui.screen() != null) return;
 
         // Return true = clip at ledge (prevent falling off)
         // This is what sneaking does internally, but without the speed reduction

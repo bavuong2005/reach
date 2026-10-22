@@ -18,13 +18,13 @@ public class LowHealthKillHandler {
      */
     public static void tick(Minecraft client) {
         if (!ModConfig.lowHealthKillEnabled) return;
-        if (client.player == null || client.world == null) return;
-        if (client.screen != null) return;
+        if (client.player == null || client.level == null) return;
+        if (client.gui.screen() != null) return;
 
         LocalPlayer player = client.player;
 
         // Respect attack cooldown
-        if (player.getAttackCooldownProgress(0.0f) < 1.0f) return;
+        if (player.getAttackStrengthScale(0.0f) < 1.0f) return;
 
         // Use reach distance if reach is enabled, otherwise use default
         double range = ModConfig.reachEnabled ? ModConfig.reachDistance : 4.5;
@@ -32,7 +32,7 @@ public class LowHealthKillHandler {
         LivingEntity weakest = null;
         float lowestHealth = Float.MAX_VALUE;
 
-        for (Entity entity : client.world.getEntities()) {
+        for (Entity entity : client.level.entitiesForRendering()) {
             if (entity == player) continue;
             if (!(entity instanceof LivingEntity living)) continue;
             if (!living.isAlive()) continue;
@@ -51,8 +51,8 @@ public class LowHealthKillHandler {
         }
 
         if (weakest != null) {
-            client.interactionManager.attackEntity(player, weakest);
-            player.swingHand(InteractionHand.MAIN_HAND);
+            client.gameMode.attack(player, weakest);
+            Compat.swing(player, InteractionHand.MAIN_HAND);
         }
     }
 }

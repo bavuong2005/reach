@@ -3,7 +3,7 @@ package com.reachfly;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.chat.Component;
@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 /**
  * Teleport handler with three paths:
  *
- * 1. SINGLEPLAYER: Direct server requestTeleport()
+ * 1. SINGLEPLAYER: Direct server teleportTo()
  * 2. NORMAL MODE: Fabric addon packet, or datapack /trigger fallback
  * 3. BETA MODE: Direct client-side position + packet flood
  */
@@ -48,16 +48,15 @@ public class TeleportHandler {
         LocalPlayer player = client.player;
 
         // Path 1: Singleplayer - direct server access
-        MinecraftServer server = client.getServer();
+        MinecraftServer server = client.getSingleplayerServer();
         if (server != null) {
-            ServerPlayer serverPlayer = server.getPlayerManager()
-                    .getPlayer(player.getUuid());
+            ServerPlayer serverPlayer = server.getPlayerList()
+                    .getPlayer(player.getUUID());
             if (serverPlayer != null) {
-                serverPlayer.requestTeleport(tx, ty, tz);
-                player.sendMessage(
+                serverPlayer.teleportTo(tx, ty, tz);
+                player.sendOverlayMessage(
                         Component.literal("\u00a7a[TP] Teleported to " +
-                                String.format("%.0f, %.0f, %.0f", tx, ty, tz)),
-                        true);
+                                String.format("%.0f, %.0f, %.0f", tx, ty, tz)));
                 return;
             }
         }
@@ -73,10 +72,9 @@ public class TeleportHandler {
                                         double tx, double ty, double tz) {
         if (ClientPlayNetworking.canSend(TeleportPayload.ID)) {
             ClientPlayNetworking.send(new TeleportPayload(tx, ty, tz));
-            player.sendMessage(
+            player.sendOverlayMessage(
                     Component.literal("\u00a7a[TP] Teleported via server addon: " +
-                            String.format("%.0f, %.0f, %.0f", tx, ty, tz)),
-                    true);
+                            String.format("%.0f, %.0f, %.0f", tx, ty, tz)));
             return;
         }
 
@@ -91,45 +89,43 @@ public class TeleportHandler {
      */
     private static void datapackTeleport(Minecraft client, LocalPlayer player,
                                           double tx, double ty, double tz) {
-        if (client.getNetworkHandler() == null) return;
+        if (client.getConnection() == null) return;
 
         // Send all coordinates + trigger at once
-        client.getNetworkHandler().sendChatCommand("trigger f1sch.tp_x set " + (int) tx);
-        client.getNetworkHandler().sendChatCommand("trigger f1sch.tp_y set " + (int) ty);
-        client.getNetworkHandler().sendChatCommand("trigger f1sch.tp_z set " + (int) tz);
-        client.getNetworkHandler().sendChatCommand("trigger f1sch.tp set 1");
+        client.getConnection().sendCommand("trigger f1sch.tp_x set " + (int) tx);
+        client.getConnection().sendCommand("trigger f1sch.tp_y set " + (int) ty);
+        client.getConnection().sendCommand("trigger f1sch.tp_z set " + (int) tz);
+        client.getConnection().sendCommand("trigger f1sch.tp set 1");
 
-        player.sendMessage(
+        player.sendOverlayMessage(
                 Component.literal("\u00a7a[TP] Teleporting to " +
-                        String.format("%.0f, %.0f, %.0f", tx, ty, tz)),
-                true);
+                        String.format("%.0f, %.0f, %.0f", tx, ty, tz)));
     }
 
     private static void betaTeleport(Minecraft client, LocalPlayer player,
                                       double tx, double ty, double tz) {
-        if (client.getNetworkHandler() == null) return;
+        if (client.getConnection() == null) return;
 
-        player.setPosition(tx, ty, tz);
-        player.fallDistance = 0.0f;
-        player.setVelocity(0, 0, 0);
+        player.setPos(tx, ty, tz);
+        player.fallDistance = 0.0;
+        player.setDeltaMovement(0, 0, 0);
 
         for (int i = 0; i < 5; i++) {
-            client.getNetworkHandler().sendPacket(
-                    new PlayerMoveC2SPacket.Full(
+            client.getConnection().send(
+                    new ServerboundMovePlayerPacket.PosRot(
                             tx, ty, tz,
                             player.getYRot(), player.getXRot(),
                             true, false));
         }
 
-        player.sendMessage(
+        player.sendOverlayMessage(
                 Component.literal("\u00a7a[TP BETA] Teleported to " +
-                        String.format("%.0f, %.0f, %.0f", tx, ty, tz)),
-                true);
+                        String.format("%.0f, %.0f, %.0f", tx, ty, tz)));
     }
 
     public static void registerPayload() {
         net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry
-                .playC2S()
+                .serverboundPlay()
                 .register(TeleportPayload.ID, TeleportPayload.CODEC);
     }
 }

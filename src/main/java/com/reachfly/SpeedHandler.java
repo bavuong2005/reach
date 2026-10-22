@@ -12,14 +12,14 @@ public class SpeedHandler {
 
     public static void tick(Minecraft client) {
         if (!ModConfig.speedEnabled) return;
-        if (client.player == null || client.world == null) return;
-        if (client.screen != null) return;
+        if (client.player == null || client.level == null) return;
+        if (client.gui.screen() != null) return;
 
         LocalPlayer player = client.player;
 
-        if (!player.isOnGround()) return;
+        if (!player.onGround()) return;
 
-        Vec3 velocity = player.getVelocity();
+        Vec3 velocity = player.getDeltaMovement();
         double currentSpeed = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
 
         // Only boost if player is actually moving
@@ -28,10 +28,10 @@ public class SpeedHandler {
         // Detect movement direction from pressed keys
         float forward = 0;
         float strafe = 0;
-        if (client.options.forwardKey.isDown()) forward += 1;
-        if (client.options.backKey.isDown()) forward -= 1;
-        if (client.options.leftKey.isDown()) strafe += 1;
-        if (client.options.rightKey.isDown()) strafe -= 1;
+        if (client.options.keyUp.isDown()) forward += 1;
+        if (client.options.keyDown.isDown()) forward -= 1;
+        if (client.options.keyLeft.isDown()) strafe += 1;
+        if (client.options.keyRight.isDown()) strafe -= 1;
 
         // If no movement keys pressed, don't override velocity
         if (forward == 0 && strafe == 0) return;
@@ -49,7 +49,7 @@ public class SpeedHandler {
         double targetSpeed = baseSpeed * ModConfig.speedMultiplier;
 
         // Set velocity in the input direction at target speed
-        player.setVelocity(
+        player.setDeltaMovement(
                 dirX * targetSpeed,
                 velocity.y,
                 dirZ * targetSpeed);

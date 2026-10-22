@@ -3,12 +3,13 @@ package com.reachfly;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
 
 public class EventHandler {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(EventHandler::onClientTick);
-        HudRenderCallback.EVENT.register(HudOverlay::render);
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("reachfly", "hud"), HudOverlay::render);
         EspRenderer.register();
     }
 
@@ -29,12 +30,12 @@ public class EventHandler {
         while (KeybindHandler.toggleFly.consumeClick()) {
             ModConfig.flyEnabled = !ModConfig.flyEnabled;
             ModConfig.save();
-            if (!client.player.getAbilities().creativeMode) {
-                client.player.getAbilities().allowFlying = ModConfig.flyEnabled;
+            if (!client.player.getAbilities().instabuild) {
+                client.player.getAbilities().mayfly = ModConfig.flyEnabled;
                 if (!ModConfig.flyEnabled) {
                     client.player.getAbilities().flying = false;
                 }
-                client.player.sendAbilitiesUpdate();
+                client.player.onUpdateAbilities();
             }
         }
 
@@ -131,7 +132,7 @@ public class EventHandler {
         }
 
         while (KeybindHandler.openConfig.consumeClick()) {
-            client.setScreen(new ConfigScreen(client.screen));
+            client.gui.setScreen(new ConfigScreen(client.gui.screen()));
         }
 
         // Run feature tick handlers

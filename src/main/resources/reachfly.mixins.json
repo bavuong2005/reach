@@ -2,15 +2,14 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.reachfly.mixin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_25",
   "client": [
     "BlockRenderMixin",
     "BlockStateMixin",
     "ClientPlayerInteractionManagerMixin",
     "EntityGlowMixin",
     "InvMoveMixin",
-    "SafeWalkMixin",
-    "XrayBlockRenderMixin"
+    "SafeWalkMixin"
   ],
   "injectors": {
     "defaultRequire": 1

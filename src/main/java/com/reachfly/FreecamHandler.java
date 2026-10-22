@@ -35,58 +35,56 @@ public class FreecamHandler {
         if (ModConfig.freecamEnabled && !active) {
             // Entering freecam - save position
             active = true;
-            savedX = p.x();
-            savedY = p.y();
-            savedZ = p.z();
+            savedX = p.getX();
+            savedY = p.getY();
+            savedZ = p.getZ();
             savedYaw = p.getYRot();
             savedPitch = p.getXRot();
             wasFlying = p.getAbilities().flying;
 
             // Enable noclip and flight
-            p.noClip = true;
-            p.getAbilities().allowFlying = true;
+            p.noPhysics = true;
+            p.getAbilities().mayfly = true;
             p.getAbilities().flying = true;
-            p.getAbilities().setFlySpeed(0.1f);
-            p.sendAbilitiesUpdate();
+            p.getAbilities().setFlyingSpeed(0.1f);
+            p.onUpdateAbilities();
 
-            p.sendMessage(
-                    net.minecraft.text.Component.literal("\u00a7b[Freecam] Enabled - fly around freely"),
-                    true);
+            p.sendOverlayMessage(
+                    net.minecraft.network.chat.Component.literal("\u00a7b[Freecam] Enabled - fly around freely"));
         } else if (!ModConfig.freecamEnabled && active) {
             // Exiting freecam - restore position
             active = false;
-            p.setPosition(savedX, savedY, savedZ);
-            p.setYaw(savedYaw);
-            p.setPitch(savedPitch);
-            p.noClip = false;
+            p.setPos(savedX, savedY, savedZ);
+            p.setYRot(savedYaw);
+            p.setXRot(savedPitch);
+            p.noPhysics = false;
             p.fallDistance = 0;
 
             // Restore flight state
             if (!p.isCreative() && !p.isSpectator()) {
-                p.getAbilities().allowFlying = ModConfig.flyEnabled;
+                p.getAbilities().mayfly = ModConfig.flyEnabled;
                 p.getAbilities().flying = wasFlying && ModConfig.flyEnabled;
                 if (ModConfig.flyEnabled) {
-                    p.getAbilities().setFlySpeed(0.05f * ModConfig.flySpeed);
+                    p.getAbilities().setFlyingSpeed(0.05f * ModConfig.flySpeed);
                 } else {
-                    p.getAbilities().setFlySpeed(0.05f);
+                    p.getAbilities().setFlyingSpeed(0.05f);
                 }
-                p.sendAbilitiesUpdate();
+                p.onUpdateAbilities();
             }
 
-            p.sendMessage(
-                    net.minecraft.text.Component.literal("\u00a7b[Freecam] Disabled - returned to position"),
-                    true);
+            p.sendOverlayMessage(
+                    net.minecraft.network.chat.Component.literal("\u00a7b[Freecam] Disabled - returned to position"));
         }
 
         if (active && ModConfig.freecamEnabled) {
             // Keep noclip enabled and prevent fall damage
-            p.noClip = true;
+            p.noPhysics = true;
             p.fallDistance = 0;
 
             // Ensure flight stays on
             if (!p.getAbilities().flying) {
                 p.getAbilities().flying = true;
-                p.sendAbilitiesUpdate();
+                p.onUpdateAbilities();
             }
         }
     }

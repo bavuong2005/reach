@@ -2,10 +2,11 @@ package com.reachfly.mixin;
 
 import com.reachfly.ModConfig;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.PlayerInput;
-import org.spongepowered.asm.mixin.Final;
+import net.minecraft.client.Options;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.player.ClientInput;
+import net.minecraft.world.entity.player.Input;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -14,38 +15,41 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * InvMove: Allows player movement while inventory/GUI screens are open.
- * Sets PlayerInput based on key states even when a screen is shown.
+ *
+ * ClientInput.tick() normally produces empty movement input while a screen is
+ * shown. This re-populates {@code keyPresses} from the live key states at the
+ * end of tick() so the player keeps moving, except on the chat screen where
+ * the keys should be used for typing.
  */
-@Mixin(Minecraft.class)
+@Mixin(ClientInput.class)
 public abstract class InvMoveMixin {
 
-    @Shadow public LocalPlayer player;
-    @Shadow public net.minecraft.client.gui.screen.Screen currentScreen;
-    @Shadow @Final public GameOptions options;
+    @Shadow public Input keyPresses;
 
-    @Inject(method = "handleInputEvents", at = @At("HEAD"))
-    private void onHandleInputEvents(CallbackInfo ci) {
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void reachfly$invMove(CallbackInfo ci) {
         if (!ModConfig.invMoveEnabled) return;
-        if (currentScreen == null) return;
-        if (player == null) return;
 
-        // Skip chat screen - typing should work normally there
-        if (currentScreen instanceof net.minecraft.client.gui.screen.ChatScreen) return;
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null) return;
 
-        // Build a PlayerInput from the currently pressed keys
-        boolean forward = options.forwardKey.isDown();
-        boolean backward = options.backKey.isDown();
-        boolean left = options.leftKey.isDown();
-        boolean right = options.rightKey.isDown();
-        boolean jump = options.jumpKey.isDown();
-        boolean sneak = options.sneakKey.isDown();
-        boolean sprint = options.sprintKey.isDown();
+        Screen screen = client.gui.screen();
+        if (screen == null) return;              // no screen open: vanilla input is fine
+        if (screen instanceof ChatScreen) return; // typing in chat: leave input alone
 
-        PlayerInput input = new PlayerInput(forward, backward, left, right, jump, sneak, sprint);
-        player.input.playerInput = input;
+        Options o = client.options;
+        boolean forward = o.keyUp.isDown();
+        boolean backward = o.keyDown.isDown();
+        boolean left = o.keyLeft.isDown();
+        boolean right = o.keyRight.isDown();
+        boolean jump = o.keyJump.isDown();
+        boolean sneak = o.keyShift.isDown();
+        boolean sprint = o.keySprint.isDown();
+
+        this.keyPresses = new Input(forward, backward, left, right, jump, sneak, sprint);
 
         if (sprint && forward) {
-            player.setSprinting(true);
+            client.player.setSprinting(true);
         }
     }
 }

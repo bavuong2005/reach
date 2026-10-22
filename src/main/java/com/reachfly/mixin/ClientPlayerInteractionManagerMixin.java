@@ -2,7 +2,7 @@ package com.reachfly.mixin;
 
 import com.reachfly.ModConfig;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.network.ClientPlayerInteractionManager;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -14,23 +14,23 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(ClientPlayerInteractionManager.class)
+@Mixin(MultiPlayerGameMode.class)
 public class ClientPlayerInteractionManagerMixin {
 
-    @Inject(method = "attackEntity", at = @At("TAIL"))
+    @Inject(method = "attack", at = @At("TAIL"))
     private void onAttackEntity(Player player, Entity target, CallbackInfo ci) {
         if (!ModConfig.knockbackEnabled) return;
         if (!(player instanceof LocalPlayer)) return;
 
         Minecraft client = Minecraft.getInstance();
-        MinecraftServer server = client.getServer();
+        MinecraftServer server = client.getSingleplayerServer();
         if (server == null) return;
 
-        for (ServerLevel world : server.getWorlds()) {
-            Entity serverTarget = world.getEntityById(target.getId());
+        for (ServerLevel world : server.getAllLevels()) {
+            Entity serverTarget = world.getEntity(target.getId());
             if (serverTarget != null) {
-                Vec3 playerPos = new Vec3(player.x(), player.y(), player.z());
-                Vec3 targetPos = new Vec3(serverTarget.x(), serverTarget.y(), serverTarget.z());
+                Vec3 playerPos = new Vec3(player.getX(), player.getY(), player.getZ());
+                Vec3 targetPos = new Vec3(serverTarget.getX(), serverTarget.getY(), serverTarget.getZ());
                 Vec3 direction = targetPos.subtract(playerPos);
 
                 double horizLength = Math.sqrt(direction.x * direction.x + direction.z * direction.z);
@@ -48,11 +48,11 @@ public class ClientPlayerInteractionManagerMixin {
 
                 // Reset velocity first, then use addVelocity which marks velocity as dirty
                 // ensuring the server syncs it to all clients
-                serverTarget.setVelocity(Vec3.ZERO);
-                serverTarget.addVelocity(
+                serverTarget.setDeltaMovement(Vec3.ZERO);
+                serverTarget.addDeltaMovement(new Vec3(
                     normalX * velocityMult,
                     verticalBoost,
-                    normalZ * velocityMult);
+                    normalZ * velocityMult));
                 break;
             }
         }

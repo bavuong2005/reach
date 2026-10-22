@@ -17,9 +17,9 @@ public class AutoHitHandler {
 
     public static void tick(Minecraft client) {
         if (!ModConfig.autoHitEnabled) return;
-        if (client.player == null || client.world == null) return;
-        if (client.screen != null) return;
-        if (client.interactionManager == null) return;
+        if (client.player == null || client.level == null) return;
+        if (client.gui.screen() != null) return;
+        if (client.gameMode == null) return;
 
         LocalPlayer player = client.player;
 
@@ -30,12 +30,12 @@ public class AutoHitHandler {
         }
 
         // Standard modes wait for cooldown
-        if (player.getAttackCooldownProgress(0.0f) < 1.0f) return;
+        if (player.getAttackStrengthScale(0.0f) < 1.0f) return;
 
         // Kill Aura mode - attacks all entities in range
         if (ModConfig.killAuraEnabled) {
             List<Entity> targets = new ArrayList<>();
-            for (Entity entity : client.world.getEntities()) {
+            for (Entity entity : client.level.entitiesForRendering()) {
                 if (entity == player) continue;
                 if (!(entity instanceof LivingEntity living)) continue;
                 if (!living.isAlive()) continue;
@@ -48,9 +48,9 @@ public class AutoHitHandler {
             }
             boolean first = true;
             for (Entity target : targets) {
-                client.interactionManager.attackEntity(player, target);
+                client.gameMode.attack(player, target);
                 if (first) {
-                    player.swingHand(InteractionHand.MAIN_HAND);
+                    Compat.swing(player, InteractionHand.MAIN_HAND);
                     first = false;
                 }
             }
@@ -61,7 +61,7 @@ public class AutoHitHandler {
         Entity nearest = null;
         double nearestDist = ModConfig.autoHitRange;
 
-        for (Entity entity : client.world.getEntities()) {
+        for (Entity entity : client.level.entitiesForRendering()) {
             if (entity == player) continue;
             if (!(entity instanceof LivingEntity living)) continue;
             if (!living.isAlive()) continue;
@@ -75,8 +75,8 @@ public class AutoHitHandler {
         }
 
         if (nearest != null) {
-            client.interactionManager.attackEntity(player, nearest);
-            player.swingHand(InteractionHand.MAIN_HAND);
+            client.gameMode.attack(player, nearest);
+            Compat.swing(player, InteractionHand.MAIN_HAND);
         }
     }
 
@@ -93,7 +93,7 @@ public class AutoHitHandler {
         lastAuraPlusAttack = now;
 
         List<Entity> targets = new ArrayList<>();
-        for (Entity entity : client.world.getEntities()) {
+        for (Entity entity : client.level.entitiesForRendering()) {
             if (entity == player) continue;
             if (!(entity instanceof LivingEntity living)) continue;
             if (!living.isAlive()) continue;
@@ -107,9 +107,9 @@ public class AutoHitHandler {
 
         boolean first = true;
         for (Entity target : targets) {
-            client.interactionManager.attackEntity(player, target);
+            client.gameMode.attack(player, target);
             if (first) {
-                player.swingHand(InteractionHand.MAIN_HAND);
+                Compat.swing(player, InteractionHand.MAIN_HAND);
                 first = false;
             }
         }

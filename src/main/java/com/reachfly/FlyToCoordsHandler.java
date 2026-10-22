@@ -27,7 +27,7 @@ public class FlyToCoordsHandler {
 
     public static void tick(Minecraft client) {
         if (!ModConfig.flyToCoordsEnabled) return;
-        if (client.player == null || client.world == null) return;
+        if (client.player == null || client.level == null) return;
 
         LocalPlayer player = client.player;
 
@@ -47,27 +47,25 @@ public class FlyToCoordsHandler {
             lastPos = pos;
             stuckTicks = 0;
             tickCounter = 0;
-            player.sendMessage(
+            player.sendOverlayMessage(
                     Component.literal("\u00a7b[f1sch] \u00a7eFlying to X:%.0f Y:%.0f Z:%.0f (%.0f blocks away)"
-                            .formatted(targetX, targetY, targetZ, distance)),
-                    true);
+                            .formatted(targetX, targetY, targetZ, distance)));
         }
 
         // Check arrival
         if (distance < ARRIVAL_DISTANCE) {
             ModConfig.flyToCoordsEnabled = false;
             isNavigating = false;
-            player.setVelocity(Vec3.ZERO);
-            player.sendMessage(
-                    Component.literal("\u00a7b[f1sch] \u00a7aArrived at destination!"),
-                    true);
+            player.setDeltaMovement(Vec3.ZERO);
+            player.sendOverlayMessage(
+                    Component.literal("\u00a7b[f1sch] \u00a7aArrived at destination!"));
             ModConfig.save();
             return;
         }
 
         // Enable fly
-        if (!player.getAbilities().creativeMode) {
-            player.getAbilities().allowFlying = true;
+        if (!player.getAbilities().instabuild) {
+            player.getAbilities().mayfly = true;
             player.getAbilities().flying = true;
             player.fallDistance = 0.0f;
         }
@@ -94,11 +92,10 @@ public class FlyToCoordsHandler {
             String eta = etaSeconds > 60
                     ? String.format("%dm %ds", etaSeconds / 60, etaSeconds % 60)
                     : String.format("%ds", etaSeconds);
-            player.sendMessage(
+            player.sendOverlayMessage(
                     Component.literal(String.format(
                             "\u00a7b[FlyTo] \u00a7f%.0f blocks | ETA: %s | Speed: %.1fx",
-                            distance, eta, ModConfig.flyToCoordsSpeed)),
-                    true);
+                            distance, eta, ModConfig.flyToCoordsSpeed)));
         }
 
         // Calculate direction
@@ -124,22 +121,22 @@ public class FlyToCoordsHandler {
                     (int) Math.floor(pos.x + direction.x * 4),
                     (int) Math.floor(pos.y),
                     (int) Math.floor(pos.z + direction.z * 4));
-            BlockPos ahead1Up = ahead1.up();
-            BlockPos ahead2Up = ahead2.up();
+            BlockPos ahead1Up = ahead1.above();
+            BlockPos ahead2Up = ahead2.above();
 
-            boolean blocked = !client.world.getBlockState(ahead1).isAir()
-                    || !client.world.getBlockState(ahead2).isAir()
-                    || !client.world.getBlockState(ahead1Up).isAir()
-                    || !client.world.getBlockState(ahead2Up).isAir();
+            boolean blocked = !client.level.getBlockState(ahead1).isAir()
+                    || !client.level.getBlockState(ahead2).isAir()
+                    || !client.level.getBlockState(ahead1Up).isAir()
+                    || !client.level.getBlockState(ahead2Up).isAir();
 
             if (blocked || stuckTicks > 20) {
                 extraY = 0.3; // Rise above obstacles
             }
 
             // If stuck for a while, try breaking the block ahead
-            if (stuckTicks > 60 && !client.world.getBlockState(ahead1).isAir()) {
+            if (stuckTicks > 60 && !client.level.getBlockState(ahead1).isAir()) {
                 breaking = BlockBreaker.tryBreak(client, ahead1);
-            } else if (stuckTicks > 60 && !client.world.getBlockState(ahead1Up).isAir()) {
+            } else if (stuckTicks > 60 && !client.level.getBlockState(ahead1Up).isAir()) {
                 breaking = BlockBreaker.tryBreak(client, ahead1Up);
             }
         }
@@ -150,7 +147,7 @@ public class FlyToCoordsHandler {
         }
 
         float speed = (float) (baseSpeed * speedFactor);
-        player.setVelocity(
+        player.setDeltaMovement(
                 direction.x * speed,
                 direction.y * speed + extraY,
                 direction.z * speed);
@@ -169,8 +166,8 @@ public class FlyToCoordsHandler {
         while (yawDiff > 180) yawDiff -= 360;
         while (yawDiff < -180) yawDiff += 360;
 
-        player.setYaw(currentYaw + yawDiff * 0.15f);
-        player.setPitch(currentPitch + (targetPitch - currentPitch) * 0.15f);
+        player.setYRot(currentYaw + yawDiff * 0.15f);
+        player.setXRot(currentPitch + (targetPitch - currentPitch) * 0.15f);
     }
 
     public static void onDisable() {

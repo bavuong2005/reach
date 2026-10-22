@@ -46,11 +46,11 @@ public class ServerSyncHandler {
      */
     public static void registerPayloads() {
         // Register C2S payload types
-        PayloadTypeRegistry.playC2S().register(FeatureSyncPayload.ID, FeatureSyncPayload.CODEC);
-        PayloadTypeRegistry.playC2S().register(ItemGivePayload.ID, ItemGivePayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(FeatureSyncPayload.ID, FeatureSyncPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(ItemGivePayload.ID, ItemGivePayload.CODEC);
 
         // Register S2C payload type + receiver
-        PayloadTypeRegistry.playS2C().register(EspDataPayload.ID, EspDataPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(EspDataPayload.ID, EspDataPayload.CODEC);
         ClientPlayNetworking.registerGlobalReceiver(EspDataPayload.ID,
                 (payload, context) -> {
                     // Update ESP entity data on the render thread
@@ -64,7 +64,7 @@ public class ServerSyncHandler {
      * Called every client tick. Detects feature state changes and syncs to server.
      */
     public static void tick(Minecraft client) {
-        if (client.player == null || client.getNetworkHandler() == null) return;
+        if (client.player == null || client.getConnection() == null) return;
 
         syncTicker++;
 

@@ -17,7 +17,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -84,16 +84,16 @@ public class BaritoneHandler {
 
     public static void tick(Minecraft client) {
         if (!ModConfig.baritoneEnabled) return;
-        if (client.player == null || client.world == null) return;
-        if (client.screen != null) return;
-        if (client.interactionManager == null) return;
+        if (client.player == null || client.level == null) return;
+        if (client.gui.screen() != null) return;
+        if (client.gameMode == null) return;
 
         LocalPlayer player = client.player;
         tickCounter++;
 
         // Stuck detection (every 20 ticks)
         if (tickCounter % 20 == 0) {
-            Vec3 pos = player.getEntityPos();
+            Vec3 pos = player.position();
             if (lastPos != null && !"idle".equals(ModConfig.baritoneMode)) {
                 double moved = pos.distanceTo(lastPos);
                 if (moved < 0.3) {
@@ -240,7 +240,7 @@ public class BaritoneHandler {
                 (int) ModConfig.baritoneGotoY,
                 (int) ModConfig.baritoneGotoZ);
 
-        double dist = player.getEntityPos().distanceTo(Vec3.ofCenter(goal));
+        double dist = player.position().distanceTo(Vec3.atCenterOf(goal));
         statusMessage = String.format("Goto %.0f blocks", dist);
 
         if (dist < 2.0) {
@@ -256,7 +256,7 @@ public class BaritoneHandler {
 
     private static void tickMine(Minecraft client, LocalPlayer player) {
         String targetBlockName = ModConfig.baritoneMineBlock;
-        Block targetBlock = BuiltInRegistries.BLOCK.get(ResourceLocation.of("minecraft", targetBlockName));
+        Block targetBlock = BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("minecraft", targetBlockName));
 
         if (targetBlock == Blocks.AIR) {
             sendMsg("\u00a7cUnknown block: " + targetBlockName);
@@ -266,9 +266,9 @@ public class BaritoneHandler {
 
         // If we have a mining target, go break it
         if (miningTarget != null) {
-            BlockState state = client.world.getBlockState(miningTarget);
-            if (state.isOf(targetBlock)) {
-                double dist = player.getEntityPos().distanceTo(Vec3.ofCenter(miningTarget));
+            BlockState state = client.level.getBlockState(miningTarget);
+            if (state.is(targetBlock)) {
+                double dist = player.position().distanceTo(Vec3.atCenterOf(miningTarget));
                 statusMessage = String.format("Mining %s (%.1f away)", targetBlockName, dist);
 
                 if (dist < 4.5) {
@@ -293,16 +293,16 @@ public class BaritoneHandler {
         miningScanCooldown = 10;
 
         int radius = (int) ModConfig.baritoneMineRadius;
-        BlockPos playerPos = player.getBlockPos();
+        BlockPos playerPos = player.blockPosition();
         BlockPos nearest = null;
         double nearestDist = Double.MAX_VALUE;
 
         for (int x = -radius; x <= radius; x++) {
             for (int y = -radius; y <= radius; y++) {
                 for (int z = -radius; z <= radius; z++) {
-                    BlockPos pos = playerPos.add(x, y, z);
-                    if (client.world.getBlockState(pos).isOf(targetBlock)) {
-                        double d = playerPos.getSquaredDistance(pos);
+                    BlockPos pos = playerPos.offset(x, y, z);
+                    if (client.level.getBlockState(pos).is(targetBlock)) {
+                        double d = playerPos.distSqr(pos);
                         if (d < nearestDist) {
                             nearestDist = d;
                             nearest = pos;
@@ -320,9 +320,9 @@ public class BaritoneHandler {
             // Explore to find blocks
             if (tickCounter % 60 == 0) {
                 exploreAngle += 45;
-                int ex = (int) (player.x() + Math.cos(Math.toRadians(exploreAngle)) * 32);
-                int ez = (int) (player.z() + Math.sin(Math.toRadians(exploreAngle)) * 32);
-                navigateToward(client, player, new BlockPos(ex, playerPos.y(), ez));
+                int ex = (int) (player.getX() + Math.cos(Math.toRadians(exploreAngle)) * 32);
+                int ez = (int) (player.getZ() + Math.sin(Math.toRadians(exploreAngle)) * 32);
+                navigateToward(client, player, new BlockPos(ex, playerPos.getY(), ez));
             }
         }
     }
@@ -335,7 +335,7 @@ public class BaritoneHandler {
                 || player.distanceTo(followTarget) > 64) {
             followTarget = null;
             double best = Double.MAX_VALUE;
-            for (Entity e : client.world.getEntities()) {
+            for (Entity e : client.level.entitiesForRendering()) {
                 if (e == player) continue;
                 if (!(e instanceof Player)) continue;
                 double d = player.distanceTo(e);
@@ -353,7 +353,7 @@ public class BaritoneHandler {
                 followTarget.getName().getString(), dist);
 
         if (dist > ModConfig.baritoneFollowRange) {
-            navigateToward(client, player, followTarget.getBlockPos());
+            navigateToward(client, player, followTarget.blockPosition());
         } else {
             releaseKeys();
             // Face the target
@@ -365,20 +365,20 @@ public class BaritoneHandler {
 
     private static void tickFarm(Minecraft client, LocalPlayer player) {
         int radius = (int) ModConfig.baritoneFarmRadius;
-        BlockPos pPos = player.getBlockPos();
+        BlockPos pPos = player.blockPosition();
 
         if (farmTarget != null) {
-            double dist = player.getEntityPos().distanceTo(Vec3.ofCenter(farmTarget));
-            BlockState state = client.world.getBlockState(farmTarget);
+            double dist = player.position().distanceTo(Vec3.atCenterOf(farmTarget));
+            BlockState state = client.level.getBlockState(farmTarget);
 
             if (dist < 4.5) {
                 if (farmReplanting) {
                     // Place seeds on farmland
                     if (selectSeeds(player)) {
                         BlockHitResult hit = new BlockHitResult(
-                                Vec3.ofCenter(farmTarget), Direction.UP, farmTarget, false);
-                        client.interactionManager.interactBlock(player, InteractionHand.MAIN_HAND, hit);
-                        player.swingHand(InteractionHand.MAIN_HAND);
+                                Vec3.atCenterOf(farmTarget), Direction.UP, farmTarget, false);
+                        client.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
+                        Compat.swing(player, InteractionHand.MAIN_HAND);
                     }
                     farmReplanting = false;
                     farmTarget = null;
@@ -393,9 +393,9 @@ public class BaritoneHandler {
                     if (ModConfig.baritoneAutoTool) selectBestTool(player, state);
                     BlockBreaker.tryBreak(client, farmTarget);
                     // After breaking, replant
-                    if (client.world.getBlockState(farmTarget).isAir()) {
+                    if (client.level.getBlockState(farmTarget).isAir()) {
                         farmReplanting = true;
-                        farmTarget = farmTarget.down(); // farmland below
+                        farmTarget = farmTarget.below(); // farmland below
                     }
                     releaseKeys();
                     return;
@@ -420,10 +420,10 @@ public class BaritoneHandler {
         for (int x = -radius; x <= radius; x++) {
             for (int y = -3; y <= 3; y++) {
                 for (int z = -radius; z <= radius; z++) {
-                    BlockPos pos = pPos.add(x, y, z);
-                    BlockState state = client.world.getBlockState(pos);
+                    BlockPos pos = pPos.offset(x, y, z);
+                    BlockState state = client.level.getBlockState(pos);
                     if (isMatureCrop(state)) {
-                        double d = pPos.getSquaredDistance(pos);
+                        double d = pPos.distSqr(pos);
                         if (d < nearestDist) {
                             nearestDist = d;
                             nearest = pos;
@@ -450,13 +450,13 @@ public class BaritoneHandler {
         if (exploreWaitTicks > 0) { exploreWaitTicks--; return; }
 
         // Navigate in expanding spiral
-        double targetX = player.x() + Math.cos(Math.toRadians(exploreAngle)) * exploreRadius;
-        double targetZ = player.z() + Math.sin(Math.toRadians(exploreAngle)) * exploreRadius;
-        BlockPos goal = new BlockPos((int) targetX, player.getBlockPos().y(), (int) targetZ);
+        double targetX = player.getX() + Math.cos(Math.toRadians(exploreAngle)) * exploreRadius;
+        double targetZ = player.getZ() + Math.sin(Math.toRadians(exploreAngle)) * exploreRadius;
+        BlockPos goal = new BlockPos((int) targetX, player.blockPosition().getY(), (int) targetZ);
 
         double dist = Math.sqrt(
-                (player.x() - targetX) * (player.x() - targetX) +
-                (player.z() - targetZ) * (player.z() - targetZ));
+                (player.getX() - targetX) * (player.getX() - targetX) +
+                (player.getZ() - targetZ) * (player.getZ() - targetZ));
 
         if (dist < 5 || stuckTicks > 60) {
             exploreAngle += 30;
@@ -486,7 +486,7 @@ public class BaritoneHandler {
             }
         }
 
-        if (buildIndex >= buildQueue.size()()) {
+        if (buildIndex >= buildQueue.size()) {
             sendMsg("\u00a7b[Baritone] \u00a7aBuild complete!");
             stop();
             return;
@@ -495,17 +495,17 @@ public class BaritoneHandler {
         if (buildPlaceCooldown > 0) { buildPlaceCooldown--; return; }
 
         BuildEntry entry = buildQueue.get(buildIndex);
-        BlockState current = client.world.getBlockState(entry.pos);
+        BlockState current = client.level.getBlockState(entry.pos);
 
         // Skip if already placed
-        if (!current.isAir() && !current.isLiquid()) {
+        if (!current.isAir() && !(!current.getFluidState().isEmpty())) {
             buildIndex++;
             return;
         }
 
-        double dist = player.getEntityPos().distanceTo(Vec3.ofCenter(entry.pos));
+        double dist = player.position().distanceTo(Vec3.atCenterOf(entry.pos));
         statusMessage = String.format("Building %d/%d (%.1f away)",
-                buildIndex + 1, buildQueue.size()(), dist);
+                buildIndex + 1, buildQueue.size(), dist);
 
         if (dist > 4.5) {
             navigateToward(client, player, entry.pos);
@@ -520,7 +520,7 @@ public class BaritoneHandler {
                 buildPlaceCooldown = 10;
                 return;
             }
-            statusMessage = "Missing: " + BuiltInRegistries.BLOCK.getId(entry.block).getPath();
+            statusMessage = "Missing: " + BuiltInRegistries.BLOCK.getKey(entry.block).getPath();
             buildPlaceCooldown = 20;
             return;
         }
@@ -529,11 +529,11 @@ public class BaritoneHandler {
         releaseKeys();
         Direction placeDir = findPlacementFace(client, entry.pos);
         if (placeDir != null) {
-            BlockPos neighbor = entry.pos.offset(placeDir);
+            BlockPos neighbor = entry.pos.relative(placeDir);
             BlockHitResult hit = new BlockHitResult(
-                    Vec3.ofCenter(entry.pos), placeDir.getOpposite(), neighbor, false);
-            client.interactionManager.interactBlock(player, InteractionHand.MAIN_HAND, hit);
-            player.swingHand(InteractionHand.MAIN_HAND);
+                    Vec3.atCenterOf(entry.pos), placeDir.getOpposite(), neighbor, false);
+            client.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
+            Compat.swing(player, InteractionHand.MAIN_HAND);
             buildPlaceCooldown = 3;
         }
         buildIndex++;
@@ -545,14 +545,14 @@ public class BaritoneHandler {
      */
     private static void scanLitematicaBlocks(Minecraft client, LocalPlayer player) {
         buildQueue = new ArrayList<>();
-        BlockPos center = player.getBlockPos();
+        BlockPos center = player.blockPosition();
         int radius = 16;
 
         // Scan for air blocks that have solid blocks adjacent (potential build positions)
         // This works with Litematica's verification system
-        for (int y = center.y() - 4; y <= center.y() + 8; y++) {
-            for (int x = center.x() - radius; x <= center.x() + radius; x++) {
-                for (int z = center.z() - radius; z <= center.z() + radius; z++) {
+        for (int y = center.getY() - 4; y <= center.getY() + 8; y++) {
+            for (int x = center.getX() - radius; x <= center.getX() + radius; x++) {
+                for (int z = center.getZ() - radius; z <= center.getZ() + radius; z++) {
                     BlockPos pos = new BlockPos(x, y, z);
                     // In Litematica, ghost blocks would be checked via its API
                     // Here we detect mismatches if Litematica is present
@@ -570,8 +570,8 @@ public class BaritoneHandler {
      * Uses WalkToCoordsHandler-style movement with smarter obstacle handling.
      */
     private static void navigateToward(Minecraft client, LocalPlayer player, BlockPos goal) {
-        Vec3 pos = player.getEntityPos();
-        Vec3 target = Vec3.ofCenter(goal);
+        Vec3 pos = player.position();
+        Vec3 target = Vec3.atCenterOf(goal);
 
         // Calculate yaw to face target
         double dx = target.x - pos.x;
@@ -592,11 +592,11 @@ public class BaritoneHandler {
         float yawDiff = targetYaw - currentYaw;
         while (yawDiff > 180) yawDiff -= 360;
         while (yawDiff < -180) yawDiff += 360;
-        player.setYaw(currentYaw + yawDiff * 0.25f);
+        player.setYRot(currentYaw + yawDiff * 0.25f);
 
         // Press forward
-        KeyMapping.setKeyPressed(client.options.forwardKey.getDefaultKey(), true);
-        client.options.forwardKey.setPressed(true);
+        KeyMapping.set(client.options.keyUp.getDefaultKey(), true);
+        client.options.keyUp.setDown(true);
 
         // Look direction for block checks
         float facingYaw = player.getYRot();
@@ -607,22 +607,22 @@ public class BaritoneHandler {
                 (int) Math.floor(pos.x + faceDx),
                 (int) Math.floor(pos.y),
                 (int) Math.floor(pos.z + faceDz));
-        BlockPos headAhead = feetAhead.up();
+        BlockPos headAhead = feetAhead.above();
 
-        boolean solidFeet = isSolid(client.world.getBlockState(feetAhead));
-        boolean solidHead = isSolid(client.world.getBlockState(headAhead));
-        boolean clearAbove = !isSolid(client.world.getBlockState(feetAhead.up()))
-                && !isSolid(client.world.getBlockState(feetAhead.up().up()));
+        boolean solidFeet = isSolid(client.level.getBlockState(feetAhead));
+        boolean solidHead = isSolid(client.level.getBlockState(headAhead));
+        boolean clearAbove = !isSolid(client.level.getBlockState(feetAhead.above()))
+                && !isSolid(client.level.getBlockState(feetAhead.above().above()));
 
         // Gap detection
         BlockPos groundAhead = new BlockPos(
                 (int) Math.floor(pos.x + faceDx * 1.5),
                 (int) Math.floor(pos.y - 1),
                 (int) Math.floor(pos.z + faceDz * 1.5));
-        boolean gap = !isSolid(client.world.getBlockState(groundAhead))
-                && !isSolid(client.world.getBlockState(groundAhead.down()));
+        boolean gap = !isSolid(client.level.getBlockState(groundAhead))
+                && !isSolid(client.level.getBlockState(groundAhead.below()));
 
-        boolean inLiquid = player.isTouchingWater() || player.isInLava();
+        boolean inLiquid = player.isInWater() || player.isInLava();
         boolean shouldJump = false;
 
         // Jump over 1-block obstacle
@@ -642,33 +642,33 @@ public class BaritoneHandler {
 
         // Danger avoidance
         if (ModConfig.baritoneAvoidDanger) {
-            BlockState below = client.world.getBlockState(groundAhead);
-            if (below.isOf(Blocks.LAVA) || below.isOf(Blocks.FIRE)
-                    || below.isOf(Blocks.CACTUS) || below.isOf(Blocks.MAGMA_BLOCK)) {
+            BlockState below = client.level.getBlockState(groundAhead);
+            if (below.is(Blocks.LAVA) || below.is(Blocks.FIRE)
+                    || below.is(Blocks.CACTUS) || below.is(Blocks.MAGMA_BLOCK)) {
                 shouldJump = true;
             }
         }
 
-        KeyMapping.setKeyPressed(client.options.jumpKey.getDefaultKey(), shouldJump);
-        client.options.jumpKey.setPressed(shouldJump);
+        KeyMapping.set(client.options.keyJump.getDefaultKey(), shouldJump);
+        client.options.keyJump.setDown(shouldJump);
 
         // Sprint
         boolean canSprint = ModConfig.baritoneSprint
-                && player.getHungerManager().getFoodLevel() > 6 && !inLiquid;
-        KeyMapping.setKeyPressed(client.options.sprintKey.getDefaultKey(), canSprint);
-        client.options.sprintKey.setPressed(canSprint);
+                && player.getFoodData().getFoodLevel() > 6 && !inLiquid;
+        KeyMapping.set(client.options.keySprint.getDefaultKey(), canSprint);
+        client.options.keySprint.setDown(canSprint);
     }
 
     // ========== UTILITY METHODS ==========
 
     private static boolean isSolid(BlockState state) {
-        return !state.isAir() && !state.isLiquid() && state.isSolid();
+        return !state.isAir() && !(!state.getFluidState().isEmpty()) && state.isSolid();
     }
 
     private static boolean isMatureCrop(BlockState state) {
         Block block = state.getBlock();
         if (block instanceof CropBlock crop) {
-            return crop.isMature(state);
+            return crop.isMaxAge(state);
         }
         // Pumpkins and melons
         if (block == Blocks.PUMPKIN || block == Blocks.MELON) return true;
@@ -687,7 +687,7 @@ public class BaritoneHandler {
 
     private static boolean selectSeeds(LocalPlayer player) {
         for (int i = 0; i < 9; i++) {
-            ItemStack stack = player.getInventory().getStack(i);
+            ItemStack stack = player.getInventory().getItem(i);
             Item item = stack.getItem();
             if (item == Items.WHEAT_SEEDS || item == Items.BEETROOT_SEEDS
                     || item == Items.CARROT || item == Items.POTATO
@@ -706,8 +706,8 @@ public class BaritoneHandler {
         int bestSlot = player.getInventory().getSelectedSlot();
 
         for (int i = 0; i < 9; i++) {
-            ItemStack stack = player.getInventory().getStack(i);
-            float speed = stack.getMiningSpeedMultiplier(state);
+            ItemStack stack = player.getInventory().getItem(i);
+            float speed = stack.getDestroySpeed(state);
             if (speed > bestSpeed) {
                 bestSpeed = speed;
                 bestSlot = i;
@@ -718,7 +718,7 @@ public class BaritoneHandler {
 
     private static boolean selectBlock(LocalPlayer player, Block block) {
         for (int i = 0; i < 9; i++) {
-            ItemStack stack = player.getInventory().getStack(i);
+            ItemStack stack = player.getInventory().getItem(i);
             if (stack.getItem() instanceof BlockItem bi && bi.getBlock() == block) {
                 player.getInventory().setSelectedSlot(i);
                 return true;
@@ -729,15 +729,15 @@ public class BaritoneHandler {
 
     private static Direction findPlacementFace(Minecraft client, BlockPos pos) {
         for (Direction dir : Direction.values()) {
-            BlockPos neighbor = pos.offset(dir);
-            BlockState state = client.world.getBlockState(neighbor);
+            BlockPos neighbor = pos.relative(dir);
+            BlockState state = client.level.getBlockState(neighbor);
             if (isSolid(state)) return dir;
         }
         return null;
     }
 
     private static void requestItem(Minecraft client, Block block) {
-        String blockId = BuiltInRegistries.BLOCK.getId(block).toString();
+        String blockId = BuiltInRegistries.BLOCK.getKey(block).toString();
 
         // Try server addon payload first
         if (net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.canSend(ItemGivePayload.ID)) {
@@ -749,7 +749,7 @@ public class BaritoneHandler {
         }
 
         // Fall back to trigger command
-        if (client.getNetworkHandler() != null) {
+        if (client.getConnection() != null) {
             // Try to find the trigger code for this item
             try {
                 java.lang.reflect.Method m = ItemGiveScreen.class.getDeclaredMethod("getTriggerCodes");
@@ -758,53 +758,53 @@ public class BaritoneHandler {
                 java.util.Map<String, Integer> codes = (java.util.Map<String, Integer>) m.invoke(null);
                 Integer code = codes.get(blockId);
                 if (code != null) {
-                    client.getNetworkHandler().sendChatCommand("trigger f1sch.give set " + code);
+                    client.getConnection().sendCommand("trigger f1sch.give set " + code);
                 }
             } catch (Exception ignored) {}
         }
     }
 
     private static void faceBlock(LocalPlayer player, BlockPos pos) {
-        Vec3 target = Vec3.ofCenter(pos);
-        Vec3 eye = player.getEyePos();
+        Vec3 target = Vec3.atCenterOf(pos);
+        Vec3 eye = player.getEyePosition();
         double dx = target.x - eye.x;
         double dy = target.y - eye.y;
         double dz = target.z - eye.z;
         double dist = Math.sqrt(dx * dx + dz * dz);
         float yaw = (float) (Math.atan2(-dx, dz) * (180.0 / Math.PI));
         float pitch = (float) (Math.atan2(-dy, dist) * (180.0 / Math.PI));
-        player.setYaw(yaw);
-        player.setPitch(pitch);
+        player.setYRot(yaw);
+        player.setXRot(pitch);
     }
 
     private static void faceEntity(LocalPlayer player, Entity entity) {
-        Vec3 target = entity.getEntityPos().add(0, entity.getHeight() / 2, 0);
-        Vec3 eye = player.getEyePos();
+        Vec3 target = entity.position().add(0, entity.getBbHeight() / 2, 0);
+        Vec3 eye = player.getEyePosition();
         double dx = target.x - eye.x;
         double dy = target.y - eye.y;
         double dz = target.z - eye.z;
         double dist = Math.sqrt(dx * dx + dz * dz);
         float yaw = (float) (Math.atan2(-dx, dz) * (180.0 / Math.PI));
         float pitch = (float) (Math.atan2(-dy, dist) * (180.0 / Math.PI));
-        player.setYaw(player.getYRot() + (yaw - player.getYRot()) * 0.2f);
-        player.setPitch(player.getXRot() + (pitch - player.getXRot()) * 0.2f);
+        player.setYRot(player.getYRot() + (yaw - player.getYRot()) * 0.2f);
+        player.setXRot(player.getXRot() + (pitch - player.getXRot()) * 0.2f);
     }
 
     private static void releaseKeys() {
         Minecraft client = Minecraft.getInstance();
         if (client == null) return;
-        KeyMapping.setKeyPressed(client.options.forwardKey.getDefaultKey(), false);
-        client.options.forwardKey.setPressed(false);
-        KeyMapping.setKeyPressed(client.options.jumpKey.getDefaultKey(), false);
-        client.options.jumpKey.setPressed(false);
-        KeyMapping.setKeyPressed(client.options.sprintKey.getDefaultKey(), false);
-        client.options.sprintKey.setPressed(false);
+        KeyMapping.set(client.options.keyUp.getDefaultKey(), false);
+        client.options.keyUp.setDown(false);
+        KeyMapping.set(client.options.keyJump.getDefaultKey(), false);
+        client.options.keyJump.setDown(false);
+        KeyMapping.set(client.options.keySprint.getDefaultKey(), false);
+        client.options.keySprint.setDown(false);
     }
 
     private static void sendMsg(String msg) {
         Minecraft client = Minecraft.getInstance();
         if (client != null && client.player != null) {
-            client.player.sendMessage(Component.literal(msg), false);
+            client.player.sendSystemMessage(Component.literal(msg));
         }
     }
 

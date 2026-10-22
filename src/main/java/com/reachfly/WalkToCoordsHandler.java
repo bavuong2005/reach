@@ -31,8 +31,8 @@ public class WalkToCoordsHandler {
 
     public static void tick(Minecraft client) {
         if (!ModConfig.walkToCoordsEnabled) return;
-        if (client.player == null || client.world == null) return;
-        if (client.screen != null) return;
+        if (client.player == null || client.level == null) return;
+        if (client.gui.screen() != null) return;
 
         LocalPlayer player = client.player;
 
@@ -53,10 +53,9 @@ public class WalkToCoordsHandler {
             detourYawOffset = 0;
             detourTicks = 0;
             tickCounter = 0;
-            player.sendMessage(
+            player.sendOverlayMessage(
                     Component.literal("\u00a7b[f1sch] \u00a7eWalking to X:%.0f Y:%.0f Z:%.0f (%.0f blocks)"
-                            .formatted(targetX, targetY, targetZ, horizDist)),
-                    true);
+                            .formatted(targetX, targetY, targetZ, horizDist)));
         }
 
         // Check arrival
@@ -64,9 +63,8 @@ public class WalkToCoordsHandler {
             ModConfig.walkToCoordsEnabled = false;
             isNavigating = false;
             releaseAllKeys(client);
-            player.sendMessage(
-                    Component.literal("\u00a7b[f1sch] \u00a7aArrived at destination!"),
-                    true);
+            player.sendOverlayMessage(
+                    Component.literal("\u00a7b[f1sch] \u00a7aArrived at destination!"));
             ModConfig.save();
             return;
         }
@@ -95,12 +93,11 @@ public class WalkToCoordsHandler {
             lastPos = pos;
 
             // Progress update
-            player.sendMessage(
+            player.sendOverlayMessage(
                     Component.literal(String.format(
                             "\u00a7b[WalkTo] \u00a7f%.0f blocks remaining%s",
                             horizDist,
-                            stuckTicks > 40 ? " \u00a7e(rerouting...)" : "")),
-                    true);
+                            stuckTicks > 40 ? " \u00a7e(rerouting...)" : "")));
         }
 
         // If stuck for too long, try detouring
@@ -139,11 +136,11 @@ public class WalkToCoordsHandler {
         float yawDiff = targetYaw - currentYaw;
         while (yawDiff > 180) yawDiff -= 360;
         while (yawDiff < -180) yawDiff += 360;
-        player.setYaw(currentYaw + yawDiff * 0.25f);
+        player.setYRot(currentYaw + yawDiff * 0.25f);
 
         // Simulate pressing W (forward)
-        KeyMapping.setKeyPressed(client.options.forwardKey.getDefaultKey(), true);
-        client.options.forwardKey.setPressed(true);
+        KeyMapping.set(client.options.keyUp.getDefaultKey(), true);
+        client.options.keyUp.setDown(true);
 
         // Calculate look direction for block checks (use actual facing, not target)
         float facingYaw = player.getYRot();
@@ -164,23 +161,23 @@ public class WalkToCoordsHandler {
                 (int) Math.floor(pos.y),
                 (int) Math.floor(pos.z + faceDz * 2.0));
 
-        boolean solidAtFeet = isSolid(client.world.getBlockState(feetAhead));
-        boolean solidAtHead = isSolid(client.world.getBlockState(headAhead));
-        boolean solidAboveHead = isSolid(client.world.getBlockState(headAhead.up()));
-        boolean clearAboveFeet = !isSolid(client.world.getBlockState(feetAhead.up()))
-                && !isSolid(client.world.getBlockState(feetAhead.up().up()));
+        boolean solidAtFeet = isSolid(client.level.getBlockState(feetAhead));
+        boolean solidAtHead = isSolid(client.level.getBlockState(headAhead));
+        boolean solidAboveHead = isSolid(client.level.getBlockState(headAhead.above()));
+        boolean clearAboveFeet = !isSolid(client.level.getBlockState(feetAhead.above()))
+                && !isSolid(client.level.getBlockState(feetAhead.above().above()));
 
         // Check for gaps/holes ahead
         BlockPos groundAhead = new BlockPos(
                 (int) Math.floor(pos.x + faceDx * 1.5),
                 (int) Math.floor(pos.y - 1),
                 (int) Math.floor(pos.z + faceDz * 1.5));
-        boolean gapAhead = !isSolid(client.world.getBlockState(groundAhead))
-                && !isSolid(client.world.getBlockState(groundAhead.down()))
-                && !client.world.getBlockState(groundAhead).isLiquid();
+        boolean gapAhead = !isSolid(client.level.getBlockState(groundAhead))
+                && !isSolid(client.level.getBlockState(groundAhead.below()))
+                && !(!client.level.getBlockState(groundAhead).getFluidState().isEmpty());
 
         // Check if in liquid (escape by jumping)
-        boolean inLiquid = player.isTouchingWater() || player.isInLava();
+        boolean inLiquid = player.isInWater() || player.isInLava();
 
         // Jump logic
         boolean shouldJump = false;
@@ -224,21 +221,21 @@ public class WalkToCoordsHandler {
         }
 
         if (shouldJump) {
-            KeyMapping.setKeyPressed(client.options.jumpKey.getDefaultKey(), true);
-            client.options.jumpKey.setPressed(true);
+            KeyMapping.set(client.options.keyJump.getDefaultKey(), true);
+            client.options.keyJump.setDown(true);
         } else {
-            KeyMapping.setKeyPressed(client.options.jumpKey.getDefaultKey(), false);
-            client.options.jumpKey.setPressed(false);
+            KeyMapping.set(client.options.keyJump.getDefaultKey(), false);
+            client.options.keyJump.setDown(false);
         }
 
         // Sprint if hunger is high enough (> 6) and not in liquid
-        boolean canSprint = player.getHungerManager().getFoodLevel() > 6 && !inLiquid;
-        KeyMapping.setKeyPressed(client.options.sprintKey.getDefaultKey(), canSprint);
-        client.options.sprintKey.setPressed(canSprint);
+        boolean canSprint = player.getFoodData().getFoodLevel() > 6 && !inLiquid;
+        KeyMapping.set(client.options.keySprint.getDefaultKey(), canSprint);
+        client.options.keySprint.setDown(canSprint);
     }
 
     private static boolean isSolid(BlockState state) {
-        return !state.isAir() && !state.isLiquid() && state.isSolid();
+        return !state.isAir() && !(!state.getFluidState().isEmpty()) && state.isSolid();
     }
 
     public static void onDisable() {
@@ -255,11 +252,11 @@ public class WalkToCoordsHandler {
     }
 
     private static void releaseAllKeys(Minecraft client) {
-        KeyMapping.setKeyPressed(client.options.forwardKey.getDefaultKey(), false);
-        client.options.forwardKey.setPressed(false);
-        KeyMapping.setKeyPressed(client.options.jumpKey.getDefaultKey(), false);
-        client.options.jumpKey.setPressed(false);
-        KeyMapping.setKeyPressed(client.options.sprintKey.getDefaultKey(), false);
-        client.options.sprintKey.setPressed(false);
+        KeyMapping.set(client.options.keyUp.getDefaultKey(), false);
+        client.options.keyUp.setDown(false);
+        KeyMapping.set(client.options.keyJump.getDefaultKey(), false);
+        client.options.keyJump.setDown(false);
+        KeyMapping.set(client.options.keySprint.getDefaultKey(), false);
+        client.options.keySprint.setDown(false);
     }
 }

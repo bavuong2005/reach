@@ -7,7 +7,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * Knockback hack - Applies ATTACK_KNOCKBACK attribute modifier on both client
@@ -19,7 +19,7 @@ import net.minecraft.resources.ResourceLocation;
  */
 public class KnockbackHandler {
 
-    private static final ResourceLocation KNOCKBACK_ID = ResourceLocation.of("reachfly", "knockback_boost");
+    private static final Identifier KNOCKBACK_ID = Identifier.fromNamespaceAndPath("reachfly", "knockback_boost");
 
     private static int tickCounter = 0;
     private static boolean lastEnabled = false;
@@ -51,18 +51,18 @@ public class KnockbackHandler {
         LocalPlayer player = client.player;
         applyToPlayer(player);
 
-        MinecraftServer server = client.getServer();
+        MinecraftServer server = client.getSingleplayerServer();
         if (server != null) {
-            ServerPlayer serverPlayer = server.getPlayerManager()
-                    .getPlayer(player.getUuid());
+            ServerPlayer serverPlayer = server.getPlayerList()
+                    .getPlayer(player.getUUID());
             if (serverPlayer != null) {
                 applyToPlayer(serverPlayer);
             }
         }
     }
 
-    private static void applyToPlayer(net.minecraft.entity.LivingEntity player) {
-        AttributeInstance knockback = player.getAttributeInstance(
+    private static void applyToPlayer(net.minecraft.world.entity.LivingEntity player) {
+        AttributeInstance knockback = player.getAttribute(
                 Attributes.ATTACK_KNOCKBACK);
         if (knockback == null) return;
 
@@ -71,9 +71,9 @@ public class KnockbackHandler {
 
             // Check if modifier already exists with correct value
             AttributeModifier existing = knockback.getModifier(KNOCKBACK_ID);
-            if (existing == null || existing.value() != boost) {
+            if (existing == null || existing.amount() != boost) {
                 knockback.removeModifier(KNOCKBACK_ID);
-                knockback.addTemporaryModifier(new AttributeModifier(
+                knockback.addTransientModifier(new AttributeModifier(
                         KNOCKBACK_ID, boost,
                         AttributeModifier.Operation.ADD_VALUE));
             }
@@ -88,18 +88,18 @@ public class KnockbackHandler {
 
         clearForPlayer(client.player);
 
-        MinecraftServer server = client.getServer();
+        MinecraftServer server = client.getSingleplayerServer();
         if (server != null) {
-            ServerPlayer serverPlayer = server.getPlayerManager()
-                    .getPlayer(client.player.getUuid());
+            ServerPlayer serverPlayer = server.getPlayerList()
+                    .getPlayer(client.player.getUUID());
             if (serverPlayer != null) {
                 clearForPlayer(serverPlayer);
             }
         }
     }
 
-    private static void clearForPlayer(net.minecraft.entity.LivingEntity player) {
-        AttributeInstance knockback = player.getAttributeInstance(
+    private static void clearForPlayer(net.minecraft.world.entity.LivingEntity player) {
+        AttributeInstance knockback = player.getAttribute(
                 Attributes.ATTACK_KNOCKBACK);
         if (knockback != null) knockback.removeModifier(KNOCKBACK_ID);
     }

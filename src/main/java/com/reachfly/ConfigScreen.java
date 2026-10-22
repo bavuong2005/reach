@@ -1,8 +1,11 @@
 package com.reachfly;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 
@@ -57,7 +60,7 @@ public class ConfigScreen extends Screen {
 
     @Override
     protected void init() {
-        clearChildren();
+        clearWidgets();
         editField = null;
         codeField = null;
         showCodeEntry = false;
@@ -161,7 +164,7 @@ public class ConfigScreen extends Screen {
             exploit.add(new Module("Timer", () -> ModConfig.timerEnabled, v -> ModConfig.timerEnabled = v)
                     .addNumber("Speed", () -> ModConfig.timerSpeed, ModConfig.TIMER_MIN, ModConfig.TIMER_MAX, v -> ModConfig.timerSpeed = v));
             exploit.add(new Module("Item Give", () -> false, v -> {
-                if (v && this.client != null) this.client.setScreen(new ItemGiveScreen(this));
+                if (v && this.minecraft != null) this.minecraft.gui.setScreen(new ItemGiveScreen(this));
             }));
             categories.put("\u00a74Exploit", exploit);
 
@@ -249,7 +252,7 @@ public class ConfigScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         ctx.fill(0, 0, this.width, this.height, BG);
 
         if (codeMsgTimer > 0) codeMsgTimer--;
@@ -268,20 +271,20 @@ public class ConfigScreen extends Screen {
         // Title bar
         ctx.fill(panelX, panelTop, panelX + panelW, panelTop + TAB_H, 0xFF12122A);
         ctx.fill(panelX, panelTop + TAB_H - 1, panelX + panelW, panelTop + TAB_H, ModConfig.proUnlocked ? GOLD : ACCENT);
-        ctx.drawTextWithShadow(this.textRenderer, Component.literal("\u00a7d\u00a7lf1sch"), panelX + 6, panelTop + 9, TEXT_PRIMARY);
-        ctx.drawTextWithShadow(this.textRenderer, Component.literal(ModConfig.proUnlocked ? "\u00a76PRO" : "\u00a78v2.2"), panelX + 40, panelTop + 9, ModConfig.proUnlocked ? GOLD : TEXT_DIM);
+        ctx.text(this.font, Component.literal("\u00a7d\u00a7lf1sch"), panelX + 6, panelTop + 9, TEXT_PRIMARY);
+        ctx.text(this.font, Component.literal(ModConfig.proUnlocked ? "\u00a76PRO" : "\u00a78v2.2"), panelX + 40, panelTop + 9, ModConfig.proUnlocked ? GOLD : TEXT_DIM);
 
         // Give button
         int giveX = panelX + panelW - 96;
         boolean giveHover = mouseX >= giveX && mouseX < giveX + 38 && mouseY >= panelTop + 6 && mouseY < panelTop + 20;
         ctx.fill(giveX, panelTop + 6, giveX + 38, panelTop + 20, giveHover ? 0xFF2A2A4A : 0xFF1A1A3A);
-        ctx.drawCenteredTextWithShadow(this.textRenderer, Component.literal(giveHover ? "\u00a7aGive" : "\u00a72Give"), giveX + 19, panelTop + 9, TEXT_PRIMARY);
+        ctx.centeredText(this.font, Component.literal(giveHover ? "\u00a7aGive" : "\u00a72Give"), giveX + 19, panelTop + 9, TEXT_PRIMARY);
 
         // Star icon
         int keyX = panelX + panelW - 48;
         boolean keyHover = mouseX >= keyX && mouseX < keyX + 12 && mouseY >= panelTop + 4 && mouseY < panelTop + TAB_H - 4;
-        ctx.drawTextWithShadow(this.textRenderer, Component.literal(ModConfig.proUnlocked ? "\u00a76\u2605" : (keyHover ? "\u00a7e\u2605" : "\u00a78\u2605")), keyX, panelTop + 9, TEXT_DIM);
-        ctx.drawTextWithShadow(this.textRenderer, Component.literal("\u00a7cx"), panelX + panelW - 16, panelTop + 9, RED);
+        ctx.text(this.font, Component.literal(ModConfig.proUnlocked ? "\u00a76\u2605" : (keyHover ? "\u00a7e\u2605" : "\u00a78\u2605")), keyX, panelTop + 9, TEXT_DIM);
+        ctx.text(this.font, Component.literal("\u00a7cx"), panelX + panelW - 16, panelTop + 9, RED);
 
         // === LEFT SIDEBAR ===
         int sideTop = panelTop + TAB_H;
@@ -302,7 +305,7 @@ public class ConfigScreen extends Screen {
             }
             String displayName = cat.replaceAll("\u00a7.", "");
             String color = selected ? (isPro ? "\u00a76" : "\u00a7f") : (isPro ? "\u00a78" : "\u00a77");
-            ctx.drawTextWithShadow(this.textRenderer, Component.literal(color + displayName), panelX + 6, catY + 4, TEXT_PRIMARY);
+            ctx.text(this.font, Component.literal(color + displayName), panelX + 6, catY + 4, TEXT_PRIMARY);
             catY += catH;
         }
 
@@ -347,13 +350,13 @@ public class ConfigScreen extends Screen {
         int y0 = 0, y1 = 0;
         for (Module mod : modules) {
             boolean expanded = mod.name.equals(expandedModule) && !mod.settings.isEmpty();
-            int h = MODULE_H + (expanded ? mod.settings.size()() * SETTING_H : 0);
+            int h = MODULE_H + (expanded ? mod.settings.size() * SETTING_H : 0);
             if (y0 <= y1) y0 += h; else y1 += h;
         }
         return Math.max(y0, y1);
     }
 
-    private int renderModule(GuiGraphics ctx, Module mod, int x, int y, int w, int mx, int my) {
+    private int renderModule(GuiGraphicsExtractor ctx, Module mod, int x, int y, int w, int mx, int my) {
         boolean enabled = mod.enabled.get();
         boolean hovered = mx >= x && mx < x + w && my >= y && my < y + MODULE_H;
         boolean expanded = mod.name.equals(expandedModule) && !mod.settings.isEmpty();
@@ -362,15 +365,15 @@ public class ConfigScreen extends Screen {
         ctx.fill(x, y, x + w, y + MODULE_H, bg);
         if (enabled) ctx.fill(x, y, x + 2, y + MODULE_H, ACCENT);
 
-        ctx.drawTextWithShadow(this.textRenderer, Component.literal(mod.name), x + 8, y + 6, enabled ? TEXT_PRIMARY : TEXT_DIM);
+        ctx.text(this.font, Component.literal(mod.name), x + 8, y + 6, enabled ? TEXT_PRIMARY : TEXT_DIM);
 
         String status = enabled ? "\u00a7aON" : "\u00a78OFF";
-        int statusW = this.textRenderer.getWidth(enabled ? "ON" : "OFF");
-        ctx.drawTextWithShadow(this.textRenderer, Component.literal(status), x + w - statusW - 20, y + 6, TEXT_PRIMARY);
+        int statusW = this.font.width(enabled ? "ON" : "OFF");
+        ctx.text(this.font, Component.literal(status), x + w - statusW - 20, y + 6, TEXT_PRIMARY);
 
         if (!mod.settings.isEmpty()) {
             String arrow = expanded ? "\u25BC" : "\u25B6";
-            ctx.drawTextWithShadow(this.textRenderer, Component.literal("\u00a78" + arrow), x + w - 12, y + 6, TEXT_DIM);
+            ctx.text(this.font, Component.literal("\u00a78" + arrow), x + w - 12, y + 6, TEXT_DIM);
         }
         ctx.fill(x, y + MODULE_H - 1, x + w, y + MODULE_H, 0x18FFFFFF);
         y += MODULE_H;
@@ -382,13 +385,13 @@ public class ConfigScreen extends Screen {
                 if (s.type == SettingType.TOGGLE) {
                     boolean on = s.boolGetter.get();
                     String val = on ? "\u00a7aON" : "\u00a7cOFF";
-                    ctx.drawTextWithShadow(this.textRenderer, Component.literal("\u00a77  " + s.name), x + 10, y + 4, TEXT_DIM);
-                    int valW = this.textRenderer.getWidth(on ? "ON" : "OFF");
-                    ctx.drawTextWithShadow(this.textRenderer, Component.literal(val), x + w - valW - 10, y + 4, TEXT_PRIMARY);
+                    ctx.text(this.font, Component.literal("\u00a77  " + s.name), x + 10, y + 4, TEXT_DIM);
+                    int valW = this.font.width(on ? "ON" : "OFF");
+                    ctx.text(this.font, Component.literal(val), x + w - valW - 10, y + 4, TEXT_PRIMARY);
                 } else {
                     float val = s.floatGetter.get();
-                    ctx.drawTextWithShadow(this.textRenderer, Component.literal("\u00a77  " + s.name + ": \u00a7f" + formatNumber(val)), x + 10, y + 4, TEXT_DIM);
-                    ctx.drawTextWithShadow(this.textRenderer, Component.literal("\u00a78[\u00a7bedit\u00a78]"), x + w - 28, y + 4, TEXT_DIM);
+                    ctx.text(this.font, Component.literal("\u00a77  " + s.name + ": \u00a7f" + formatNumber(val)), x + 10, y + 4, TEXT_DIM);
+                    ctx.text(this.font, Component.literal("\u00a78[\u00a7bedit\u00a78]"), x + w - 28, y + 4, TEXT_DIM);
                 }
                 ctx.fill(x, y + SETTING_H - 1, x + w, y + SETTING_H, 0x10FFFFFF);
                 y += SETTING_H;
@@ -397,55 +400,58 @@ public class ConfigScreen extends Screen {
         return y;
     }
 
-    private void renderEditModal(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
+    private void renderEditModal(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         ctx.fill(0, 0, this.width, this.height, 0xC0000000);
         int boxW = 220; int boxH = 90;
         int boxX = this.width / 2 - boxW / 2; int boxY = this.height / 2 - boxH / 2;
         ctx.fill(boxX - 1, boxY - 1, boxX + boxW + 1, boxY + boxH + 1, ACCENT);
         ctx.fill(boxX, boxY, boxX + boxW, boxY + boxH, 0xFF1A1A2E);
-        ctx.drawCenteredTextWithShadow(this.textRenderer, Component.literal("\u00a7b\u00a7l" + editLabel), this.width / 2, boxY + 8, TEXT_PRIMARY);
+        ctx.centeredText(this.font, Component.literal("\u00a7b\u00a7l" + editLabel), this.width / 2, boxY + 8, TEXT_PRIMARY);
         editField.setX(this.width / 2 - 100); editField.setY(boxY + 24);
-        editField.render(ctx, mouseX, mouseY, delta);
+        editField.extractWidgetRenderState(ctx, mouseX, mouseY, delta);
         int btnY = boxY + 50;
         boolean confirmHover = mouseX >= this.width / 2 - 50 && mouseX < this.width / 2 - 5 && mouseY >= btnY && mouseY < btnY + 14;
         boolean cancelHover = mouseX >= this.width / 2 + 5 && mouseX < this.width / 2 + 50 && mouseY >= btnY && mouseY < btnY + 14;
-        ctx.drawCenteredTextWithShadow(this.textRenderer, Component.literal(confirmHover ? "\u00a7a\u00a7l[Confirm]" : "\u00a7a[Confirm]"), this.width / 2 - 28, btnY, GREEN);
-        ctx.drawCenteredTextWithShadow(this.textRenderer, Component.literal(cancelHover ? "\u00a7c\u00a7l[Cancel]" : "\u00a7c[Cancel]"), this.width / 2 + 28, btnY, RED);
-        ctx.drawCenteredTextWithShadow(this.textRenderer, Component.literal("\u00a78" + formatNumber(editMin) + " \u2014 " + formatNumber(editMax)), this.width / 2, boxY + boxH - 14, TEXT_DIM);
+        ctx.centeredText(this.font, Component.literal(confirmHover ? "\u00a7a\u00a7l[Confirm]" : "\u00a7a[Confirm]"), this.width / 2 - 28, btnY, GREEN);
+        ctx.centeredText(this.font, Component.literal(cancelHover ? "\u00a7c\u00a7l[Cancel]" : "\u00a7c[Cancel]"), this.width / 2 + 28, btnY, RED);
+        ctx.centeredText(this.font, Component.literal("\u00a78" + formatNumber(editMin) + " \u2014 " + formatNumber(editMax)), this.width / 2, boxY + boxH - 14, TEXT_DIM);
     }
 
-    private void renderCodeEntry(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
+    private void renderCodeEntry(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
         ctx.fill(0, 0, this.width, this.height, 0xC0000000);
         int boxW = 260; int boxH = 100;
         int boxX = this.width / 2 - boxW / 2; int boxY = this.height / 2 - boxH / 2;
         ctx.fill(boxX - 1, boxY - 1, boxX + boxW + 1, boxY + boxH + 1, GOLD);
         ctx.fill(boxX, boxY, boxX + boxW, boxY + boxH, 0xFF1A1A2E);
-        ctx.drawCenteredTextWithShadow(this.textRenderer, Component.literal("\u00a76\u00a7lEnter Activation Code"), this.width / 2, boxY + 8, GOLD);
+        ctx.centeredText(this.font, Component.literal("\u00a76\u00a7lEnter Activation Code"), this.width / 2, boxY + 8, GOLD);
         if (codeField != null) {
             codeField.setX(this.width / 2 - 100); codeField.setY(boxY + 26);
-            codeField.render(ctx, mouseX, mouseY, delta);
+            codeField.extractWidgetRenderState(ctx, mouseX, mouseY, delta);
         }
         int btnY = boxY + 54;
         boolean activateHover = mouseX >= this.width / 2 - 55 && mouseX < this.width / 2 - 5 && mouseY >= btnY && mouseY < btnY + 14;
         boolean cancelHover = mouseX >= this.width / 2 + 5 && mouseX < this.width / 2 + 55 && mouseY >= btnY && mouseY < btnY + 14;
-        ctx.drawCenteredTextWithShadow(this.textRenderer, Component.literal(activateHover ? "\u00a76\u00a7l[Activate]" : "\u00a76[Activate]"), this.width / 2 - 30, btnY, GOLD);
-        ctx.drawCenteredTextWithShadow(this.textRenderer, Component.literal(cancelHover ? "\u00a7c\u00a7l[Cancel]" : "\u00a7c[Cancel]"), this.width / 2 + 30, btnY, RED);
+        ctx.centeredText(this.font, Component.literal(activateHover ? "\u00a76\u00a7l[Activate]" : "\u00a76[Activate]"), this.width / 2 - 30, btnY, GOLD);
+        ctx.centeredText(this.font, Component.literal(cancelHover ? "\u00a7c\u00a7l[Cancel]" : "\u00a7c[Cancel]"), this.width / 2 + 30, btnY, RED);
         if (codeMessage != null && codeMsgTimer > 0) {
             boolean success = codeMessage.startsWith("\u00a7a");
-            ctx.drawCenteredTextWithShadow(this.textRenderer, Component.literal(codeMessage), this.width / 2, boxY + boxH - 14, success ? GREEN : RED);
+            ctx.centeredText(this.font, Component.literal(codeMessage), this.width / 2, boxY + boxH - 14, success ? GREEN : RED);
         }
     }
 
     // ---- INPUT HANDLING ----
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (button != 0) return false;
 
         // Code entry modal
         if (showCodeEntry) {
             if (codeField != null && codeField.isMouseOver(mouseX, mouseY)) {
-                codeField.mouseClicked(mouseX, mouseY, button); setFocused(codeField); return true;
+                codeField.mouseClicked(event, doubleClick); setFocused(codeField); return true;
             }
             int btnY = this.height / 2 - 50 + 54;
             if (mouseY >= btnY && mouseY < btnY + 14) {
@@ -457,7 +463,7 @@ public class ConfigScreen extends Screen {
 
         // Edit modal
         if (editField != null) {
-            if (editField.isMouseOver(mouseX, mouseY)) { editField.mouseClicked(mouseX, mouseY, button); setFocused(editField); return true; }
+            if (editField.isMouseOver(mouseX, mouseY)) { editField.mouseClicked(event, doubleClick); setFocused(editField); return true; }
             int btnY = this.height / 2 - 45 + 50;
             if (mouseY >= btnY && mouseY < btnY + 14) {
                 if (mouseX >= this.width / 2 - 50 && mouseX < this.width / 2 - 5) { confirmEdit(); return true; }
@@ -474,7 +480,7 @@ public class ConfigScreen extends Screen {
         // Give button
         int giveX = panelX + panelW - 96;
         if (mouseX >= giveX && mouseX < giveX + 38 && mouseY >= panelTop + 6 && mouseY < panelTop + 20) {
-            if (this.client != null) this.client.setScreen(new ItemGiveScreen(this)); return true;
+            if (this.minecraft != null) this.minecraft.gui.setScreen(new ItemGiveScreen(this)); return true;
         }
 
         // Star icon (code entry)
@@ -482,7 +488,7 @@ public class ConfigScreen extends Screen {
         if (mouseX >= keyX && mouseX < keyX + 12 && mouseY >= panelTop + 4 && mouseY < panelTop + TAB_H - 4) {
             if (!ModConfig.proUnlocked) {
                 showCodeEntry = true;
-                codeField = new EditBox(this.textRenderer, 0, 0, 200, 20, Component.literal("Code"));
+                codeField = new EditBox(this.font, 0, 0, 200, 20, Component.literal("Code"));
                 codeField.setMaxLength(20); codeField.setEditable(true); setFocused(codeField);
             }
             return true;
@@ -490,7 +496,7 @@ public class ConfigScreen extends Screen {
 
         // Close button
         if (mouseX >= panelX + panelW - 18 && mouseX <= panelX + panelW - 4 && mouseY >= panelTop + 2 && mouseY <= panelTop + TAB_H - 2) {
-            close(); return true;
+            onClose(); return true;
         }
 
         // Sidebar categories
@@ -518,7 +524,7 @@ public class ConfigScreen extends Screen {
         int y1 = y0;
         for (Module mod : modules) {
             boolean expanded = mod.name.equals(expandedModule) && !mod.settings.isEmpty();
-            int modH = MODULE_H + (expanded ? mod.settings.size()() * SETTING_H : 0);
+            int modH = MODULE_H + (expanded ? mod.settings.size() * SETTING_H : 0);
             int cx, cy;
             if (y0 <= y1) { cx = gridX; cy = y0; y0 += modH; }
             else { cx = gridX + colW + 4; cy = y1; y1 += modH; }
@@ -559,32 +565,33 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        int keyCode = event.key();
         if (showCodeEntry && codeField != null) {
             if (keyCode == 257) { tryActivateCode(); return true; }
             if (keyCode == 256) { showCodeEntry = false; codeField = null; return true; }
-            return codeField.keyPressed(keyCode, scanCode, modifiers);
+            return codeField.keyPressed(event);
         }
         if (editField != null) {
             if (keyCode == 257) { confirmEdit(); return true; }
             if (keyCode == 256) { cancelEdit(); return true; }
-            return editField.keyPressed(keyCode, scanCode, modifiers);
+            return editField.keyPressed(event);
         }
-        if (keyCode == 256) { close(); return true; }
+        if (keyCode == 256) { onClose(); return true; }
         return super.keyPressed(event);
     }
 
     @Override
-    public boolean charTyped(char chr, int modifiers) {
-        if (showCodeEntry && codeField != null) return codeField.charTyped(chr, modifiers);
-        if (editField != null) return editField.charTyped(chr, modifiers);
-        return super.charTyped(chr, modifiers);
+    public boolean charTyped(CharacterEvent event) {
+        if (showCodeEntry && codeField != null) return codeField.charTyped(event);
+        if (editField != null) return editField.charTyped(event);
+        return super.charTyped(event);
     }
 
     // ---- CODE ACTIVATION ----
 
     private void tryActivateCode() {
         if (codeField == null) return;
-        String input = codeField.getText().trim();
+        String input = codeField.getValue().trim();
         if (ModConfig.validateCode(input)) {
             ModConfig.proUnlocked = true;
             ModConfig.save();
@@ -596,7 +603,7 @@ public class ConfigScreen extends Screen {
         } else {
             codeMessage = "\u00a7cInvalid code";
             codeMsgTimer = 40;
-            codeField.setText("");
+            codeField.setValue("");
         }
     }
 
@@ -604,30 +611,30 @@ public class ConfigScreen extends Screen {
 
     private void openEditModal(String label, float current, float min, float max, java.util.function.Consumer<Float> setter) {
         editLabel = label; editMin = min; editMax = max; editSetter = setter;
-        editField = new EditBox(this.textRenderer, 0, 0, 200, 20, Component.literal(label));
-        editField.setText(formatNumber(current)); editField.setMaxLength(15); editField.setEditable(true);
+        editField = new EditBox(this.font, 0, 0, 200, 20, Component.literal(label));
+        editField.setValue(formatNumber(current)); editField.setMaxLength(15); editField.setEditable(true);
         setFocused(editField);
     }
 
     private void confirmEdit() {
         if (editField == null || editSetter == null) return;
-        try { float val = Math.max(editMin, Math.min(editMax, Float.parseFloat(editField.getText().trim()))); editSetter.accept(val); ModConfig.save(); } catch (NumberFormatException ignored) {}
+        try { float val = Math.max(editMin, Math.min(editMax, Float.parseFloat(editField.getValue().trim()))); editSetter.accept(val); ModConfig.save(); } catch (NumberFormatException ignored) {}
         cancelEdit();
     }
 
     private void cancelEdit() { editField = null; editLabel = null; editSetter = null; }
 
     @Override
-    public void close() {
+    public void onClose() {
         if (showCodeEntry) { showCodeEntry = false; codeField = null; return; }
         if (editField != null) { cancelEdit(); return; }
         ModConfig.save();
-        if (this.client != null) this.client.setScreen(parent);
+        if (this.minecraft != null) this.minecraft.gui.setScreen(parent);
     }
 
     private int getContentHeight(List<Module> modules) {
         int h = 0;
-        for (Module mod : modules) { h += MODULE_H; if (mod.name.equals(expandedModule)) h += mod.settings.size()() * SETTING_H; }
+        for (Module mod : modules) { h += MODULE_H; if (mod.name.equals(expandedModule)) h += mod.settings.size() * SETTING_H; }
         return h;
     }
 

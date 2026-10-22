@@ -2,7 +2,9 @@
 
 A client-side Fabric mod for Minecraft with 25+ hack features including extended reach, fly, ESP, auto-combat, teleport, X-Ray, knockback, Jesus (walk on water), step, safewalk, auto-log, and more. Inspired by Meteor, Future, and Rusherhack clients.
 
-**Supported Versions:** 1.21.11 | 1.21.4 | 1.21.1
+**Supported Versions:** 26.2 | 26.3 (requires Java 25, Fabric Loader 0.19.5+)
+
+Build for a specific version with `./gradlew build -Pminecraft_version=26.3` (defaults to 26.2). A single built jar runs on both 26.2 and 26.3.
 
 [![Build](https://github.com/minerofthesoal/reach/actions/workflows/build.yml/badge.svg)](https://github.com/minerofthesoal/reach/actions/workflows/build.yml)
 

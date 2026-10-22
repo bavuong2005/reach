@@ -20,14 +20,14 @@ public class BlockBreaker {
      * Returns true if actively breaking (caller should wait).
      */
     public static boolean tryBreak(Minecraft client, BlockPos pos) {
-        if (client.player == null || client.interactionManager == null) return false;
-        if (client.world == null) return false;
+        if (client.player == null || client.gameMode == null) return false;
+        if (client.level == null) return false;
 
-        BlockState state = client.world.getBlockState(pos);
-        if (state.isAir() || state.isLiquid()) return false;
+        BlockState state = client.level.getBlockState(pos);
+        if (state.isAir() || (!state.getFluidState().isEmpty())) return false;
 
         // Don't break bedrock or unbreakable blocks
-        if (state.getHardness(client.world, pos) < 0) return false;
+        if (state.getDestroySpeed(client.level, pos) < 0) return false;
 
         // Start or continue breaking
         if (!pos.equals(currentTarget)) {
@@ -36,13 +36,13 @@ public class BlockBreaker {
         }
 
         // Attack the block (starts or continues breaking)
-        client.interactionManager.attackBlock(pos, Direction.UP);
-        client.interactionManager.updateBlockBreakingProgress(pos, Direction.UP);
-        client.player.swingHand(net.minecraft.util.InteractionHand.MAIN_HAND);
+        client.gameMode.startDestroyBlock(pos, Direction.UP);
+        client.gameMode.continueDestroyBlock(pos, Direction.UP);
+        Compat.swing(client.player, net.minecraft.world.InteractionHand.MAIN_HAND);
         breakProgress++;
 
         // Check if broken (becomes air)
-        if (client.world.getBlockState(pos).isAir()) {
+        if (client.level.getBlockState(pos).isAir()) {
             currentTarget = null;
             breakProgress = 0;
             return false; // Done breaking

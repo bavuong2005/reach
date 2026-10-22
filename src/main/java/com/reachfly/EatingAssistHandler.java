@@ -3,7 +3,7 @@ package com.reachfly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.component.DataComponentTypes;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
 
 public class EatingAssistHandler {
@@ -14,15 +14,15 @@ public class EatingAssistHandler {
 
     public static void tick(Minecraft client) {
         if (!ModConfig.eatingAssistEnabled) return;
-        if (client.player == null || client.world == null) return;
-        if (client.screen != null) {
+        if (client.player == null || client.level == null) return;
+        if (client.gui.screen() != null) {
             reset(client);
             return;
         }
-        if (client.interactionManager == null) return;
+        if (client.gameMode == null) return;
 
         LocalPlayer player = client.player;
-        int foodLevel = player.getHungerManager().getFoodLevel();
+        int foodLevel = player.getFoodData().getFoodLevel();
 
         // If hunger is satisfied, stop eating
         if (foodLevel >= ModConfig.eatingHungerThreshold) {
@@ -34,7 +34,7 @@ public class EatingAssistHandler {
 
         // If player is currently using an item (eating), hold the use key
         if (player.isUsingItem()) {
-            KeyMapping.setKeyPressed(client.options.useKey.getDefaultKey(), true);
+            KeyMapping.set(client.options.keyUse.getDefaultKey(), true);
             isHoldingUse = true;
             eatTicks++;
             // Safety timeout - foods take max 40 ticks (2 sec), 72 with dried kelp
@@ -46,11 +46,11 @@ public class EatingAssistHandler {
 
         // If we just finished eating (were holding use but player stopped using item)
         if (isHoldingUse) {
-            KeyMapping.setKeyPressed(client.options.useKey.getDefaultKey(), false);
+            KeyMapping.set(client.options.keyUse.getDefaultKey(), false);
             isHoldingUse = false;
             eatTicks = 0;
             // Check if still hungry
-            if (player.getHungerManager().getFoodLevel() >= ModConfig.eatingHungerThreshold) {
+            if (player.getFoodData().getFoodLevel() >= ModConfig.eatingHungerThreshold) {
                 reset(client);
                 return;
             }
@@ -79,14 +79,14 @@ public class EatingAssistHandler {
         eatTicks = 0;
 
         // Start eating via interaction manager, then hold use key
-        client.interactionManager.interactItem(player, net.minecraft.util.InteractionHand.MAIN_HAND);
-        KeyMapping.setKeyPressed(client.options.useKey.getDefaultKey(), true);
+        client.gameMode.useItem(player, net.minecraft.world.InteractionHand.MAIN_HAND);
+        KeyMapping.set(client.options.keyUse.getDefaultKey(), true);
         isHoldingUse = true;
     }
 
     private static void reset(Minecraft client) {
         if (isHoldingUse) {
-            KeyMapping.setKeyPressed(client.options.useKey.getDefaultKey(), false);
+            KeyMapping.set(client.options.keyUse.getDefaultKey(), false);
             isHoldingUse = false;
         }
         if (previousSlot >= 0 && client.player != null) {
@@ -101,10 +101,10 @@ public class EatingAssistHandler {
         int bestNutrition = 0;
 
         for (int i = 0; i < 9; i++) {
-            ItemStack stack = player.getInventory().getStack(i);
+            ItemStack stack = player.getInventory().getItem(i);
             if (!isFood(stack)) continue;
 
-            var foodComp = stack.get(DataComponentTypes.FOOD);
+            var foodComp = stack.get(DataComponents.FOOD);
             int nutrition = (foodComp != null) ? foodComp.nutrition() : 1;
 
             if (nutrition > bestNutrition) {
@@ -117,6 +117,6 @@ public class EatingAssistHandler {
 
     private static boolean isFood(ItemStack stack) {
         if (stack.isEmpty()) return false;
-        return stack.contains(DataComponentTypes.FOOD);
+        return stack.has(DataComponents.FOOD);
     }
 }

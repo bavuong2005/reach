@@ -19,14 +19,14 @@ public class XrayHandler {
     private static int reloadDelay = 0;
 
     public static void tick(Minecraft client) {
-        if (client.player == null || client.worldRenderer == null) return;
+        if (client.player == null || client.levelRenderer == null) return;
 
         // Handle delayed reload (wait a tick for state to propagate)
         if (needsReload) {
             reloadDelay--;
             if (reloadDelay <= 0) {
                 needsReload = false;
-                client.worldRenderer.reload();
+                client.levelRenderer.clearVisibleSections();
             }
         }
 
@@ -52,10 +52,10 @@ public class XrayHandler {
      * Called from the block rendering mixins to determine if a block should be visible.
      * Returns true if the block should be rendered (is an ore/valuable block).
      */
-    public static boolean shouldRenderBlock(net.minecraft.block.Block block) {
+    public static boolean shouldRenderBlock(net.minecraft.world.level.block.Block block) {
         if (!ModConfig.xrayEnabled) return true;
 
-        String blockId = net.minecraft.registry.BuiltInRegistries.BLOCK.getId(block).getPath();
+        String blockId = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).getPath();
 
         // Ores
         if (blockId.contains("ore")) return true;

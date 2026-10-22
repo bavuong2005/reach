@@ -20,15 +20,15 @@ public class FullbrightHandler {
 
         if (shouldBeActive) {
             if (!wasEnabled) {
-                originalGamma = client.options.getGamma().getValue();
+                originalGamma = client.options.gamma().get();
                 wasEnabled = true;
             }
             // Set gamma very high for fullbright
-            client.options.getGamma().setValue(16.0);
+            client.options.gamma().set(16.0);
         } else {
             if (wasEnabled) {
                 // Restore original gamma
-                client.options.getGamma().setValue(originalGamma >= 0 ? originalGamma : 1.0);
+                client.options.gamma().set(originalGamma >= 0 ? originalGamma : 1.0);
                 wasEnabled = false;
             }
         }

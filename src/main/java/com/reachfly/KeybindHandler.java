@@ -1,14 +1,14 @@
 package com.reachfly;
 
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.util.InputUtil;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.input.KeyEvent;
-import org.lwjgl.glfw.GLFW;
 
 public class KeybindHandler {
 
-    private static final String CATEGORY = "category.reachfly";
+    private static final KeyMapping.Category CATEGORY = new KeyMapping.Category(Identifier.fromNamespaceAndPath("reachfly", "main"));
 
     public static KeyMapping toggleReach;
     public static KeyMapping toggleFly;
@@ -34,93 +34,93 @@ public class KeybindHandler {
     public static KeyMapping openConfig;
 
     public static void register() {
-        toggleReach = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        toggleReach = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.reachfly.toggle_reach",
-                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_R, CATEGORY));
+                Compat.KEYBOARD_TYPE, Compat.key("r"), CATEGORY));
 
-        toggleFly = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        toggleFly = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.reachfly.toggle_fly",
-                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY));
+                Compat.KEYBOARD_TYPE, Compat.key("g"), CATEGORY));
 
-        toggleEsp = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        toggleEsp = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.reachfly.toggle_esp",
-                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_X, CATEGORY));
+                Compat.KEYBOARD_TYPE, Compat.key("x"), CATEGORY));
 
-        toggleAutoHit = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        toggleAutoHit = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.reachfly.toggle_autohit",
-                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, CATEGORY));
+                Compat.KEYBOARD_TYPE, Compat.key("v"), CATEGORY));
 
-        toggleLowHealthKill = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        toggleLowHealthKill = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.reachfly.toggle_lowhealthkill",
-                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, CATEGORY));
+                Compat.KEYBOARD_TYPE, Compat.key("b"), CATEGORY));
 
-        toggleEatingAssist = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        toggleEatingAssist = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.reachfly.toggle_eating",
-                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_N, CATEGORY));
+                Compat.KEYBOARD_TYPE, Compat.key("n"), CATEGORY));
 
-        toggleAutoKillWhenLow = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        toggleAutoKillWhenLow = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.reachfly.toggle_autokilllow",
-                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_K, CATEGORY));
+                Compat.KEYBOARD_TYPE, Compat.key("k"), CATEGORY));
 
-        toggleJesus = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        toggleJesus = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.reachfly.toggle_jesus",
-                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_U, CATEGORY));
+                Compat.KEYBOARD_TYPE, Compat.key("u"), CATEGORY));
 
-        toggleAutoElytraSwap = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        toggleAutoElytraSwap = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.reachfly.toggle_elytraswap",
-                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_Y, CATEGORY));
+                Compat.KEYBOARD_TYPE, Compat.key("y"), CATEGORY));
 
-        toggleFlyToCoords = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        toggleFlyToCoords = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.reachfly.toggle_flytocoords",
-                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_P, CATEGORY));
+                Compat.KEYBOARD_TYPE, Compat.key("p"), CATEGORY));
 
-        toggleNoFall = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        toggleNoFall = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.reachfly.toggle_nofall",
-                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_I, CATEGORY));
+                Compat.KEYBOARD_TYPE, Compat.key("i"), CATEGORY));
 
-        toggleFullbright = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        toggleFullbright = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.reachfly.toggle_fullbright",
-                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_L, CATEGORY));
+                Compat.KEYBOARD_TYPE, Compat.key("l"), CATEGORY));
 
-        toggleSpeed = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        toggleSpeed = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.reachfly.toggle_speed",
-                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_O, CATEGORY));
+                Compat.KEYBOARD_TYPE, Compat.key("o"), CATEGORY));
 
-        toggleWalkToCoords = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        toggleWalkToCoords = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.reachfly.toggle_walktocoords",
-                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_SEMICOLON, CATEGORY));
+                Compat.KEYBOARD_TYPE, Compat.key("semicolon"), CATEGORY));
 
-        toggleXray = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        toggleXray = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.reachfly.toggle_xray",
-                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_Z, CATEGORY));
+                Compat.KEYBOARD_TYPE, Compat.key("z"), CATEGORY));
 
-        toggleKnockback = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        toggleKnockback = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.reachfly.toggle_knockback",
-                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_J, CATEGORY));
+                Compat.KEYBOARD_TYPE, Compat.key("j"), CATEGORY));
 
-        toggleAutoTotem = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        toggleAutoTotem = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.reachfly.toggle_autototem",
-                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_M, CATEGORY));
+                Compat.KEYBOARD_TYPE, Compat.key("m"), CATEGORY));
 
-        toggleAutoArmor = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        toggleAutoArmor = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.reachfly.toggle_autoarmor",
-                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_COMMA, CATEGORY));
+                Compat.KEYBOARD_TYPE, Compat.key("comma"), CATEGORY));
 
-        toggleScaffold = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        toggleScaffold = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.reachfly.toggle_scaffold",
-                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_PERIOD, CATEGORY));
+                Compat.KEYBOARD_TYPE, Compat.key("period"), CATEGORY));
 
-        toggleHud = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        toggleHud = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.reachfly.toggle_hud",
-                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_H, CATEGORY));
+                Compat.KEYBOARD_TYPE, Compat.key("h"), CATEGORY));
 
-        triggerTeleport = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        triggerTeleport = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.reachfly.trigger_teleport",
-                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_T, CATEGORY));
+                Compat.KEYBOARD_TYPE, Compat.key("t"), CATEGORY));
 
-        openConfig = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        openConfig = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.reachfly.open_config",
-                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, CATEGORY));
+                Compat.KEYBOARD_TYPE, Compat.key("right.shift"), CATEGORY));
 
         // Apply saved keybind overrides from our cross-version config
         ModConfig.applyKeybinds();

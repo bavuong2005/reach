@@ -21,9 +21,9 @@ public class ScaffoldHandler {
 
     public static void tick(Minecraft client) {
         if (!ModConfig.scaffoldEnabled) return;
-        if (client.player == null || client.world == null) return;
-        if (client.interactionManager == null) return;
-        if (client.screen != null) return;
+        if (client.player == null || client.level == null) return;
+        if (client.gameMode == null) return;
+        if (client.gui.screen() != null) return;
 
         if (cooldown > 0) {
             cooldown--;
@@ -32,19 +32,19 @@ public class ScaffoldHandler {
 
         LocalPlayer player = client.player;
         BlockPos below = new BlockPos(
-                (int) Math.floor(player.x()),
-                (int) Math.floor(player.y() - 1),
-                (int) Math.floor(player.z()));
+                (int) Math.floor(player.getX()),
+                (int) Math.floor(player.getY() - 1),
+                (int) Math.floor(player.getZ()));
 
         // Only place if air/liquid below us
-        BlockState belowState = client.world.getBlockState(below);
-        if (!belowState.isAir() && !belowState.isLiquid()) return;
+        BlockState belowState = client.level.getBlockState(below);
+        if (!belowState.isAir() && !(!belowState.getFluidState().isEmpty())) return;
 
         // Find a block item in hotbar
         int origSlot = player.getInventory().getSelectedSlot();
         int blockSlot = -1;
         for (int i = 0; i < 9; i++) {
-            if (player.getInventory().getStack(i).getItem() instanceof BlockItem) {
+            if (player.getInventory().getItem(i).getItem() instanceof BlockItem) {
                 blockSlot = i;
                 break;
             }
@@ -57,15 +57,15 @@ public class ScaffoldHandler {
         // Find a solid face to place against
         Direction[] dirs = {Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST, Direction.UP};
         for (Direction dir : dirs) {
-            BlockPos neighbor = below.offset(dir);
-            BlockState neighborState = client.world.getBlockState(neighbor);
-            if (!neighborState.isAir() && !neighborState.isLiquid()) {
+            BlockPos neighbor = below.relative(dir);
+            BlockState neighborState = client.level.getBlockState(neighbor);
+            if (!neighborState.isAir() && !(!neighborState.getFluidState().isEmpty())) {
                 // Place against this neighbor
                 BlockHitResult hit = new BlockHitResult(
-                        Vec3.ofCenter(neighbor),
+                        Vec3.atCenterOf(neighbor),
                         dir.getOpposite(),
                         below, false);
-                client.interactionManager.interactBlock(player, InteractionHand.MAIN_HAND, hit);
+                client.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
                 cooldown = 2; // Small cooldown to prevent spam
                 break;
             }

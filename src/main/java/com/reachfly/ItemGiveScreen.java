@@ -1,15 +1,18 @@
 package com.reachfly;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -190,10 +193,10 @@ public class ItemGiveScreen extends Screen {
                 for (Item item : BuiltInRegistries.ITEM) {
                     ItemStack stack = new ItemStack(item);
                     if (stack.isEmpty()) continue;
-                    ids.add(BuiltInRegistries.ITEM.getId(item).toString());
+                    ids.add(BuiltInRegistries.ITEM.getKey(item).toString());
                 }
                 Collections.sort(ids);
-                for (int i = 0; i < ids.size()(); i++) {
+                for (int i = 0; i < ids.size(); i++) {
                     triggerCodes.put(ids.get(i), i + 1);
                 }
             }
@@ -216,12 +219,12 @@ public class ItemGiveScreen extends Screen {
         // Regular items from registry, sorted alphabetically by ID (same order as mcfunction)
         List<ItemEntry> regularItems = new ArrayList<>();
         for (Item item : BuiltInRegistries.ITEM) {
-            ResourceLocation id = BuiltInRegistries.ITEM.getId(item);
+            Identifier id = BuiltInRegistries.ITEM.getKey(item);
             ItemStack stack = new ItemStack(item);
             if (stack.isEmpty()) continue;
             String displayName;
             try {
-                displayName = stack.getName().getString();
+                displayName = stack.getHoverName().getString();
             } catch (Exception e) {
                 displayName = id.getPath();
             }
@@ -246,10 +249,10 @@ public class ItemGiveScreen extends Screen {
         // Search field
         int panelW = Math.min(400, this.width - 40);
         int panelX = (this.width - panelW) / 2;
-        searchField = new EditBox(this.textRenderer, panelX + 6, 28, panelW - 50, 16, Component.literal("Search"));
+        searchField = new EditBox(this.font, panelX + 6, 28, panelW - 50, 16, Component.literal("Search"));
         searchField.setMaxLength(50);
         searchField.setEditable(true);
-        searchField.setChangedListener(q -> {
+        searchField.setResponder(q -> {
             if (!q.equals(lastQuery)) {
                 lastQuery = q;
                 filterItems();
@@ -262,7 +265,7 @@ public class ItemGiveScreen extends Screen {
     }
 
     private int addPotionEntries(Item containerItem, String prefix, int startCode) {
-        ResourceLocation containerId = BuiltInRegistries.ITEM.getId(containerItem);
+        Identifier containerId = BuiltInRegistries.ITEM.getKey(containerItem);
         for (int i = 0; i < POTION_EFFECTS.length; i++) {
             String effectName = POTION_EFFECTS[i][1];
             String effectId = POTION_EFFECTS[i][0];
@@ -274,7 +277,7 @@ public class ItemGiveScreen extends Screen {
     }
 
     private void addEnchantedBookEntries(int startCode) {
-        ResourceLocation bookId = BuiltInRegistries.ITEM.getId(Items.ENCHANTED_BOOK);
+        Identifier bookId = BuiltInRegistries.ITEM.getKey(Items.ENCHANTED_BOOK);
         for (int i = 0; i < ENCHANTMENTS.length; i++) {
             String enchName = (String) ENCHANTMENTS[i][2];
             String enchId = (String) ENCHANTMENTS[i][0];
@@ -299,8 +302,8 @@ public class ItemGiveScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
-        super.render(ctx, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(ctx, mouseX, mouseY, delta);
 
         int panelW = Math.min(400, this.width - 40);
         int panelX = (this.width - panelW) / 2;
@@ -314,17 +317,17 @@ public class ItemGiveScreen extends Screen {
         // Title bar
         ctx.fill(panelX, panelTop, panelX + panelW, panelTop + 24, 0xFF12122A);
         ctx.fill(panelX, panelTop + 23, panelX + panelW, panelTop + 24, GOLD);
-        ctx.drawTextWithShadow(this.textRenderer, Component.literal("\u00a76\u00a7lItem Give"), panelX + 6, panelTop + 7, TEXT_PRIMARY);
+        ctx.text(this.font, Component.literal("\u00a76\u00a7lItem Give"), panelX + 6, panelTop + 7, TEXT_PRIMARY);
 
         // Item count
-        ctx.drawTextWithShadow(this.textRenderer, Component.literal("\u00a78" + filteredItems.size()() + " items"),
+        ctx.text(this.font, Component.literal("\u00a78" + filteredItems.size() + " items"),
                 panelX + panelW - 60, panelTop + 7, TEXT_DIM);
 
         // Close button
-        ctx.drawTextWithShadow(this.textRenderer, Component.literal("\u00a7cx"), panelX + panelW - 14, panelTop + 7, RED);
+        ctx.text(this.font, Component.literal("\u00a7cx"), panelX + panelW - 14, panelTop + 7, RED);
 
         // Search field
-        searchField.render(ctx, mouseX, mouseY, delta);
+        searchField.extractWidgetRenderState(ctx, mouseX, mouseY, delta);
 
         // Grid area
         int gridTop = panelTop + 48;
@@ -334,7 +337,7 @@ public class ItemGiveScreen extends Screen {
 
         ctx.enableScissor(panelX + 4, gridTop, panelX + panelW - 4, gridBottom);
 
-        int rows = (filteredItems.size()() + cols - 1) / cols;
+        int rows = (filteredItems.size() + cols - 1) / cols;
         int contentH = rows * CELL;
         int viewH = gridBottom - gridTop;
 
@@ -342,7 +345,7 @@ public class ItemGiveScreen extends Screen {
         String tooltipName = null;
         String tooltipSub = null;
         int tooltipCode = 0;
-        for (int i = 0; i < filteredItems.size()(); i++) {
+        for (int i = 0; i < filteredItems.size(); i++) {
             int col = i % cols;
             int row = i / cols;
             int ix = panelX + 8 + col * CELL;
@@ -361,7 +364,7 @@ public class ItemGiveScreen extends Screen {
                 tooltipCode = entry.triggerCode;
             }
 
-            ctx.drawItem(entry.stack, ix + 2, iy + 2);
+            ctx.item(entry.stack, ix + 2, iy + 2);
         }
 
         ctx.disableScissor();
@@ -380,37 +383,40 @@ public class ItemGiveScreen extends Screen {
         // Tooltip
         if (tooltipName != null) {
             String codeLine = tooltipCode > 0 ? "\u00a7aTrigger: " + tooltipCode : "";
-            int tw = Math.max(this.textRenderer.getWidth(tooltipName),
-                    Math.max(this.textRenderer.getWidth(tooltipSub),
-                            this.textRenderer.getWidth(codeLine))) + 8;
+            int tw = Math.max(this.font.width(tooltipName),
+                    Math.max(this.font.width(tooltipSub),
+                            this.font.width(codeLine))) + 8;
             int tx = Math.min(mouseX + 12, this.width - tw - 4);
             int lines = codeLine.isEmpty() ? 2 : 3;
             int th = lines * 11 + 2;
             int ty = mouseY - th - 4;
             ctx.fill(tx - 2, ty - 2, tx + tw + 2, ty + th, 0xE0101020);
             ctx.fill(tx - 2, ty - 2, tx + tw + 2, ty - 1, ACCENT);
-            ctx.drawTextWithShadow(this.textRenderer, Component.literal(tooltipName), tx + 2, ty, TEXT_PRIMARY);
-            ctx.drawTextWithShadow(this.textRenderer, Component.literal("\u00a78" + tooltipSub), tx + 2, ty + 11, TEXT_DIM);
+            ctx.text(this.font, Component.literal(tooltipName), tx + 2, ty, TEXT_PRIMARY);
+            ctx.text(this.font, Component.literal("\u00a78" + tooltipSub), tx + 2, ty + 11, TEXT_DIM);
             if (!codeLine.isEmpty()) {
-                ctx.drawTextWithShadow(this.textRenderer, Component.literal(codeLine), tx + 2, ty + 22, GREEN);
+                ctx.text(this.font, Component.literal(codeLine), tx + 2, ty + 22, GREEN);
             }
         }
 
         // Toast notification
         if (toastTimer > 0) {
             toastTimer--;
-            int tw = this.textRenderer.getWidth(toastMessage) + 16;
+            int tw = this.font.width(toastMessage) + 16;
             int tx = this.width / 2 - tw / 2;
             int ty = this.height - 50;
             float alpha = Math.min(1f, toastTimer / 10f);
             int a = (int) (alpha * 240);
             ctx.fill(tx, ty, tx + tw, ty + 18, (a << 24) | 0x101020);
-            ctx.drawCenteredTextWithShadow(this.textRenderer, Component.literal(toastMessage), this.width / 2, ty + 5, TEXT_PRIMARY);
+            ctx.centeredText(this.font, Component.literal(toastMessage), this.width / 2, ty + 5, TEXT_PRIMARY);
         }
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (button != 0) return false;
 
         int panelW = Math.min(400, this.width - 40);
@@ -420,13 +426,13 @@ public class ItemGiveScreen extends Screen {
 
         // Close button
         if (mouseX >= panelX + panelW - 18 && mouseX < panelX + panelW && mouseY >= panelTop + 2 && mouseY < panelTop + 22) {
-            close();
+            onClose();
             return true;
         }
 
         // Search field
         if (searchField.isMouseOver(mouseX, mouseY)) {
-            searchField.mouseClicked(mouseX, mouseY, button);
+            searchField.mouseClicked(event, doubleClick);
             setFocused(searchField);
             return true;
         }
@@ -438,7 +444,7 @@ public class ItemGiveScreen extends Screen {
         int cols = Math.max(1, gridW / CELL);
 
         if (mouseY >= gridTop && mouseY < gridBottom) {
-            for (int i = 0; i < filteredItems.size()(); i++) {
+            for (int i = 0; i < filteredItems.size(); i++) {
                 int col = i % cols;
                 int row = i / cols;
                 int ix = panelX + 8 + col * CELL;
@@ -461,7 +467,7 @@ public class ItemGiveScreen extends Screen {
         int panelBottom = this.height - 16 - 4;
         int gridW = panelW - 16;
         int cols = Math.max(1, gridW / CELL);
-        int rows = (filteredItems.size()() + cols - 1) / cols;
+        int rows = (filteredItems.size() + cols - 1) / cols;
         int contentH = rows * CELL;
         int viewH = panelBottom - panelTop;
         int maxScroll = Math.max(0, contentH - viewH);
@@ -471,22 +477,22 @@ public class ItemGiveScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (keyCode == 256) {
-            close();
+        if (event.key() == 256) {
+            onClose();
             return true;
         }
 
-        return searchField.keyPressed(keyCode, scanCode, modifiers);
+        return searchField.keyPressed(event);
     }
 
     @Override
-    public boolean charTyped(char chr, int modifiers) {
-        return searchField.charTyped(chr, modifiers);
+    public boolean charTyped(CharacterEvent event) {
+        return searchField.charTyped(event);
     }
 
     private void giveItem(ItemEntry entry) {
-        Minecraft client = Minecraft.getInstance();
-        if (client == null || client.getNetworkHandler() == null) return;
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft == null || minecraft.getConnection() == null) return;
 
         String itemId = entry.id.toString();
 
@@ -509,7 +515,7 @@ public class ItemGiveScreen extends Screen {
         }
 
         if (code > 0) {
-            client.getNetworkHandler().sendChatCommand("trigger f1sch.give set " + code);
+            minecraft.getConnection().sendCommand("trigger f1sch.give set " + code);
             toastMessage = "\u00a7aGave \u00a7f" + entry.name + " \u00a78(" + entry.subtitle + ")";
             toastTimer = 40;
         } else {
@@ -519,19 +525,19 @@ public class ItemGiveScreen extends Screen {
     }
 
     @Override
-    public void close() {
-        if (this.client != null) this.client.setScreen(parent);
+    public void onClose() {
+        if (this.minecraft != null) this.minecraft.gui.setScreen(parent);
     }
 
     private static class ItemEntry {
         final Item item;
-        final ResourceLocation id;
+        final Identifier id;
         final ItemStack stack;
         final String name;
         final int triggerCode; // 0 = compute from registry, >0 = hardcoded
         final String subtitle;
 
-        ItemEntry(Item item, ResourceLocation id, ItemStack stack, String name, int triggerCode, String subtitle) {
+        ItemEntry(Item item, Identifier id, ItemStack stack, String name, int triggerCode, String subtitle) {
             this.item = item;
             this.id = id;
             this.stack = stack;

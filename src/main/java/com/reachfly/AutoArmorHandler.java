@@ -2,11 +2,11 @@ package com.reachfly;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.EquippableComponent;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 
 /**
  * Auto Armor - Automatically equips the best armor from inventory.
@@ -19,8 +19,8 @@ public class AutoArmorHandler {
 
     public static void tick(Minecraft client) {
         if (!ModConfig.autoArmorEnabled) return;
-        if (client.player == null || client.interactionManager == null) return;
-        if (client.screen != null) return;
+        if (client.player == null || client.gameMode == null) return;
+        if (client.gui.screen() != null) return;
 
         tickCounter++;
         if (tickCounter < 40) return; // Check every 2 seconds
@@ -33,7 +33,7 @@ public class AutoArmorHandler {
         int[] slotIndices = {5, 6, 7, 8};
 
         for (int s = 0; s < 4; s++) {
-            ItemStack current = player.screenHandler.getSlot(slotIndices[s]).getItem();
+            ItemStack current = player.containerMenu.getSlot(slotIndices[s]).getItem();
             int currentTier = getArmorTier(current);
             EquipmentSlot targetSlot = slots[s];
 
@@ -42,8 +42,8 @@ public class AutoArmorHandler {
 
             // Search inventory (9-44) for better armor
             for (int i = 9; i < 45; i++) {
-                ItemStack stack = player.screenHandler.getSlot(i).getItem();
-                EquippableComponent equippable = stack.get(DataComponentTypes.EQUIPPABLE);
+                ItemStack stack = player.containerMenu.getSlot(i).getItem();
+                Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
                 if (equippable != null && equippable.slot() == targetSlot) {
                     int tier = getArmorTier(stack);
                     if (tier > bestTier) {
@@ -54,9 +54,9 @@ public class AutoArmorHandler {
             }
 
             if (bestInvSlot >= 0) {
-                int syncId = player.screenHandler.syncId;
+                int syncId = player.containerMenu.containerId;
                 // Shift-click to equip
-                client.interactionManager.clickSlot(syncId, bestInvSlot, 0, ClickType.QUICK_MOVE, player);
+                client.gameMode.handleContainerInput(syncId, bestInvSlot, 0, ContainerInput.QUICK_MOVE, player);
                 return; // One swap per cycle
             }
         }
@@ -64,9 +64,9 @@ public class AutoArmorHandler {
 
     private static int getArmorTier(ItemStack stack) {
         if (stack.isEmpty()) return -1;
-        EquippableComponent equippable = stack.get(DataComponentTypes.EQUIPPABLE);
+        Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
         if (equippable == null) return -1;
-        String id = net.minecraft.registry.BuiltInRegistries.ITEM.getId(stack.getItem()).getPath();
+        String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
         if (id.contains("netherite")) return 6;
         if (id.contains("diamond")) return 5;
         if (id.contains("iron")) return 4;

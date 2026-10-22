@@ -5,7 +5,7 @@ import com.google.gson.GsonBuilder;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.util.InputUtil;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -24,6 +24,22 @@ public class ModConfig {
     public static float reachDistance = 6.0f;
     public static final float REACH_MIN = 3.0f;
     public static final float REACH_MAX = 50.0f;
+
+    // --- Baritone (pathfinding / automation) ---
+    public static boolean baritoneEnabled = false;
+    public static String baritoneMode = "idle";
+    public static float baritoneGotoX = 0.0f;
+    public static float baritoneGotoY = 0.0f;
+    public static float baritoneGotoZ = 0.0f;
+    public static String baritoneMineBlock = "";
+    public static String baritoneBuildFile = "";
+    public static boolean baritoneAutoTool = true;
+    public static float baritoneMineRadius = 32.0f;
+    public static float baritoneFollowRange = 3.0f;
+    public static float baritoneFarmRadius = 16.0f;
+    public static boolean baritoneAvoidDanger = true;
+    public static boolean baritoneBuildAutoGrab = false;
+    public static boolean baritoneSprint = true;
 
     // --- Fly ---
     public static boolean flyEnabled = false;
@@ -561,15 +577,15 @@ public class ModConfig {
     public static void applyKeybinds() {
         if (savedKeybinds == null || savedKeybinds.isEmpty()) return;
         for (KeyMapping kb : KeybindHandler.allKeybinds()) {
-            String saved = savedKeybinds.get(kb.getTranslationKey());
+            String saved = savedKeybinds.get(kb.getName());
             if (saved != null) {
                 try {
-                    InputUtil.Key key = InputUtil.fromTranslationKey(saved);
-                    kb.setBoundKey(key);
+                    InputConstants.Key key = InputConstants.getKey(saved);
+                    kb.setKey(key);
                 } catch (Exception ignored) {}
             }
         }
-        KeyMapping.updateKeysByCode();
+        KeyMapping.resetMapping();
     }
 
     private static Map<String, String> savedKeybinds = null;

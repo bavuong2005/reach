@@ -1,9 +1,10 @@
 package com.reachfly;
 
+import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.GameRenderer;
-import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import com.mojang.math.Axis;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Monster;
@@ -14,53 +15,58 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.Level;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
 public class EspRenderer {
 
     public static void register() {
-        HudRenderCallback.EVENT.register(EspRenderer::renderEsp);
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("reachfly", "esp"), EspRenderer::renderEsp);
     }
 
-    private static void renderEsp(GuiGraphics context, GameRenderer tickCounter) {
+    private static void renderEsp(GuiGraphicsExtractor context, DeltaTracker tickCounter) {
         if (!ModConfig.espEnabled) return;
         if (!ModConfig.espLines && !ModConfig.espPathTrace) return;
 
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || client.world == null) return;
-        if (client.gameRenderer == null || client.gameRenderer.getCamera() == null) return;
+        if (client.player == null || client.level == null) return;
+        if (client.gameRenderer == null) return;
+        Camera camera = client.gameRenderer.mainCamera();
+        if (camera == null) return;
 
         int screenCenterX = client.getWindow().getGuiScaledWidth() / 2;
         int screenCenterY = client.getWindow().getGuiScaledHeight() / 2;
 
-        float tickDelta = tickCounter.getTickProgress(true);
+        float tickDelta = tickCounter.getGameTimeDeltaPartialTick(true);
 
-        float fov = client.options.getFov().getValue().floatValue();
-        Matrix4f projMatrix = client.gameRenderer.getBasicProjectionMatrix(fov);
+        // Build the projection matrix manually (GameRenderer no longer exposes it).
+        float aspect = (float) client.getWindow().getWidth() / (float) client.getWindow().getHeight();
+        Matrix4f projMatrix = new Matrix4f().perspective(
+                (float) Math.toRadians(camera.getFov()), aspect, 0.05f, 1000.0f);
 
-        PoseStack modelViewStack = new PoseStack();
-        net.minecraft.client.render.Camera camera = client.gameRenderer.getCamera();
-        modelViewStack.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_X.rotationDegrees(camera.getXRot()));
-        modelViewStack.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Y.rotationDegrees(camera.getYRot() + 180.0f));
-        Matrix4f mvMatrix = modelViewStack.peek().getPositionMatrix();
+        // Build the model-view matrix from the camera orientation. Done with
+        // JOML directly (PoseStack.mulPose(Quaternion) was removed in 26.3).
+        Matrix4f mvMatrix = new Matrix4f()
+                .rotate(Axis.XP.rotationDegrees(camera.xRot()))
+                .rotate(Axis.YP.rotationDegrees(camera.yRot() + 180.0f));
 
         Vec3 cameraPos = camera.position();
         Vec3 playerPos = client.player.position();
 
-        for (Entity entity : client.world.getEntities()) {
+        for (Entity entity : client.level.entitiesForRendering()) {
             if (entity == client.player) continue;
             if (!(entity instanceof LivingEntity living)) continue;
             if (!living.isAlive()) continue;
             if (!shouldShow(entity)) continue;
 
-            Vec3 entityPos = entity.getLerpedPos(tickDelta);
+            Vec3 entityPos = entity.getPosition(tickDelta);
             int color = getColor(entity);
 
             // Tracer lines from crosshair to entity center
             if (ModConfig.espLines) {
                 double ex = entityPos.x - cameraPos.x;
-                double ey = entityPos.y - cameraPos.y + entity.getHeight() / 2.0;
+                double ey = entityPos.y - cameraPos.y + entity.getBbHeight() / 2.0;
                 double ez = entityPos.z - cameraPos.z;
 
                 int[] screenPos = projectToScreen(ex, ey, ez, mvMatrix, projMatrix, client);
@@ -86,7 +92,7 @@ public class EspRenderer {
                     double pz = playerPos.z + (entityPos.z - playerPos.z) * t;
 
                     // Find ground level at this position
-                    double py = findGroundY(client.world, px, playerPos.y, pz);
+                    double py = findGroundY(client.level, px, playerPos.y, pz);
 
                     // Offset slightly above ground for visibility
                     double wx = px - cameraPos.x;
@@ -121,7 +127,7 @@ public class EspRenderer {
         int sy = (int) Math.floor(startY);
 
         // Search downward from start Y for solid ground
-        for (int y = sy + 2; y > sy - 10 && y > world.getBottomY(); y--) {
+        for (int y = sy + 2; y > sy - 10 && y > world.getMinY(); y--) {
             BlockPos pos = new BlockPos(bx, y, bz);
             BlockPos above = new BlockPos(bx, y + 1, bz);
             if (!world.getBlockState(pos).isAir() && world.getBlockState(above).isAir()) {
@@ -129,7 +135,7 @@ public class EspRenderer {
             }
         }
         // Search upward
-        for (int y = sy; y < sy + 10 && y < world.getTopYInclusive(); y++) {
+        for (int y = sy; y < sy + 10 && y < world.getMaxY(); y++) {
             BlockPos pos = new BlockPos(bx, y, bz);
             BlockPos above = new BlockPos(bx, y + 1, bz);
             if (!world.getBlockState(pos).isAir() && world.getBlockState(above).isAir()) {
@@ -180,7 +186,7 @@ public class EspRenderer {
         return 0xFFFF8800;
     }
 
-    private static void drawLine(GuiGraphics context, int x1, int y1, int x2, int y2, int color) {
+    private static void drawLine(GuiGraphicsExtractor context, int x1, int y1, int x2, int y2, int color) {
         int dx = Math.abs(x2 - x1);
         int dy = Math.abs(y2 - y1);
         int sx = x1 < x2 ? 1 : -1;
